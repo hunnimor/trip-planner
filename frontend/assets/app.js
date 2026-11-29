@@ -7,12 +7,15 @@ const submit = byId("submit");
 const dialog = byId("settings-dialog");
 const modelSelect = byId("model-select");
 const modeSelect = byId("mode-select");
-const formatter = new Intl.NumberFormat("ru-RU");
+const regionSelect = byId("region");
+const currencySymbols = { CNY: "¥", RUB: "₽" };
 let settings, currentPlan;
 let selection = localStorage.getItem("trip-model");
 let mode = localStorage.getItem("trip-mode") || "+agents";
 
-const money = (n) => formatter.format(n) + " ¥";
+const money = (value, currency = "CNY") => new Intl.NumberFormat("ru-RU", {
+  style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: 0,
+}).format(value);
 const time = (value) => value?.slice(0, 5) ?? "—";
 const city = (id) => settings?.cities.find((item) => item.id === id)?.name ?? id;
 
@@ -51,24 +54,49 @@ function message(title, detail, error = false) {
   show(panel);
 }
 
+function setCityOptions(select, choices, preferred) {
+  select.replaceChildren(new Option("Указать в запросе", ""), ...choices.map((item) => new Option(item.name, item.id)));
+  select.value = choices.some((item) => item.id === preferred) ? preferred : "";
+}
+
+function selectDestinations(preferred) {
+  const origin = form.elements.origin.value;
+  const destinations = settings.routes.filter((route) => route.origin === origin).map((route) => route.destination);
+  const cities = settings.cities.filter((item) => item.region === regionSelect.value && (!origin || destinations.includes(item.id)));
+  setCityOptions(form.elements.destination, cities, preferred);
+}
+
+function selectRegion(regionId, preferredOrigin, preferredDestination) {
+  regionSelect.value = regionId;
+  const region = settings.regions.find((item) => item.id === regionId);
+  const origins = settings.cities.filter((item) => item.region === regionId && settings.routes.some((route) => route.origin === item.id));
+  const [sampleOrigin, sampleDestination] = region.sample_route;
+  const defaultRoute = settings.routes.find((route) => route.origin === sampleOrigin && route.destination === sampleDestination)
+    ?? settings.routes.find((route) => origins.some((item) => item.id === route.origin));
+  setCityOptions(form.elements.origin, origins, preferredOrigin ?? defaultRoute?.origin);
+  selectDestinations(preferredDestination ?? defaultRoute?.destination);
+  form.elements.budget.value = region.sample_budget;
+  byId("budget-label").textContent = "Бюджет поездки, " + currencySymbols[region.currency];
+  byId("catalog-info").textContent = region.illustrative
+    ? region.source + " · примерные цены и расписания"
+    : region.source + " · цены и расписания из снимка данных";
+  for (const example of document.querySelectorAll(".example")) {
+    const source = settings.cities.find((item) => item.id === example.dataset.origin);
+    const routeExists = settings.routes.some((route) => route.origin === example.dataset.origin && route.destination === example.dataset.destination);
+    example.hidden = source?.region !== regionId || !routeExists;
+  }
+}
+
 async function init() {
   try {
     settings = await call("/api/v1/settings");
-    const options = settings.cities.map((item) => new Option(item.name, item.id));
-    for (const [id, preferred] of [["origin", "Beijing"], ["destination", "Shanghai"]]) {
-      const select = byId(id);
-      select.replaceChildren(new Option("Указать в запросе", ""), ...options.map((o) => o.cloneNode(true)));
-      select.value = settings.cities.some((c) => c.id === preferred) ? preferred : "";
-    }
+    regionSelect.replaceChildren(...settings.regions.map((region) => new Option(region.name, region.id)));
+    selectRegion(settings.regions[0].id);
     if (!settings.models.some((m) => m.id === selection && m.available)) selection = settings.default_model;
     for (const model of settings.models) {
       const opt = new Option(model.name + (model.available ? "" : " · требуется ключ"), model.id);
       opt.disabled = !model.available;
       modelSelect.add(opt);
-    }
-    byId("catalog-info").textContent = settings.catalog + " · " + formatter.format(settings.records) + " записей · цены и расписания из снимка данных";
-    for (const example of document.querySelectorAll(".example")) {
-      example.hidden = !settings.cities.some((c) => c.id === example.dataset.origin) || !settings.cities.some((c) => c.id === example.dataset.destination);
     }
   } catch (error) {
     byId("catalog-info").textContent = error.message;
@@ -99,8 +127,14 @@ byId("settings-form").addEventListener("submit", (event) => {
 });
 
 byId("swap").addEventListener("click", () => {
-  [form.elements.origin.value, form.elements.destination.value] = [form.elements.destination.value, form.elements.origin.value];
+  if (!settings) return;
+  const { origin, destination } = form.elements;
+  const previous = origin.value;
+  origin.value = destination.value;
+  selectDestinations(previous);
 });
+regionSelect.addEventListener("change", () => selectRegion(regionSelect.value));
+form.elements.origin.addEventListener("change", () => selectDestinations(form.elements.destination.value));
 
 byId("new-trip").addEventListener("click", () => {
   result.hidden = true;
@@ -109,9 +143,12 @@ byId("new-trip").addEventListener("click", () => {
 
 document.querySelectorAll(".example").forEach((example) => {
   example.addEventListener("click", () => {
+    if (!settings) return;
     byId("text-only").checked = false;
     applyTextMode();
-    for (const field of ["origin", "destination", "prompt", "budget"]) form.elements[field].value = example.dataset[field];
+    const region = settings.cities.find((item) => item.id === example.dataset.origin).region;
+    selectRegion(region, example.dataset.origin, example.dataset.destination);
+    for (const field of ["prompt", "budget"]) form.elements[field].value = example.dataset[field];
     form.elements.prompt.focus();
     byId("planner").scrollIntoView({ behavior: "smooth", block: "center" });
   });
@@ -120,6 +157,7 @@ document.querySelectorAll(".example").forEach((example) => {
 function applyTextMode() {
   const active = byId("text-only").checked;
   form.querySelector(".field-row").hidden = active;
+  regionSelect.closest("label").hidden = active;
   for (const key of ["origin", "destination", "days", "guests", "budget"]) form.elements[key].disabled = active;
 }
 byId("text-only").addEventListener("change", applyTextMode);
@@ -127,6 +165,7 @@ byId("text-only").addEventListener("change", applyTextMode);
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const fields = Object.fromEntries(new FormData(form));
+  if (!byId("text-only").checked) fields.currency = settings?.regions.find((region) => region.id === regionSelect.value)?.currency;
   for (const key of ["days", "guests", "budget"]) fields[key] = fields[key] ? Number(fields[key]) : null;
   submit.disabled = true;
   submit.textContent = "Подбираем варианты…";
@@ -161,7 +200,7 @@ byId("history").addEventListener("click", async () => {
     const list = node("div", "", "history-list");
     for (const trip of trips) {
       const item = button("", () => render(trip), "history-item");
-      item.append(node("strong", city(trip.trip.origin) + " → " + city(trip.trip.destination)), node("span", money(trip.plans[0].total)));
+      item.append(node("strong", city(trip.trip.origin) + " → " + city(trip.trip.destination)), node("span", money(trip.plans[0].total, trip.trip.currency)));
       list.append(item);
     }
     show(node("h2", "Мои поездки"), list);
@@ -188,11 +227,12 @@ function detailsBlock(label, content) {
 function render(data, index = 0, scroll = true) {
   currentPlan = data;
   const plan = data.plans[index];
+  const price = (value) => money(value, data.trip.currency);
   const title = node("h2", city(data.trip.origin) + " → " + city(data.trip.destination));
   const meta = node("p", [data.trip.days + " дня", data.trip.guests + " чел.", data.trip.start_date, data.source].filter(Boolean).join(" · "), "muted");
   const tabs = node("div", "", "tabs");
   data.plans.forEach((item, i) => {
-    const tab = button("Вариант " + (i + 1) + " · " + money(item.total), () => render(data, i, false));
+    const tab = button("Вариант " + (i + 1) + " · " + price(item.total), () => render(data, i, false));
     tab.setAttribute("aria-selected", String(i === index));
     tabs.append(tab);
   });
@@ -212,15 +252,17 @@ function render(data, index = 0, scroll = true) {
     primary.append(card);
   }
   const lodging = node("article", "", "option-card");
-  lodging.append(node("h3", "Отель"), node("strong", plan.hotel.name), node("small", plan.rooms + " ном. · " + money(plan.hotel.price) + " за ночь · " + plan.hotel.description));
+  lodging.append(node("h3", "Отель"), node("strong", plan.hotel.name), node("small", plan.rooms + " ном. · " + price(plan.hotel.price) + " за ночь · " + plan.hotel.description));
   const cost = node("article", "", "cost-card");
   cost.append(node("h3", "Смета на всех"));
   for (const [label, value] of [["Дорога", plan.transport_cost], ["Отель", plan.hotel_cost], ["Посещения", plan.visits_cost], ["Всего", plan.total]]) {
     const row = node("div", "", "cost-line");
-    row.append(node("span", label), node("span", money(value)));
+    row.append(node("span", label), node("span", price(value)));
     cost.append(row);
   }
-  cost.append(node("p", "Оценка по снимку каталога. Проверьте тарифы и доступность перед покупкой.", "muted"));
+  cost.append(node("p", data.illustrative
+    ? "Учебный сценарий. Смета рассчитана по примерным ценам и расписанию."
+    : "Оценка по снимку каталога. Проверьте тарифы и доступность перед покупкой.", "muted"));
   aside.append(lodging, cost);
   const log = node("ul");
   for (const entry of data.reasoning_log) log.append(node("li", entry.agent + " — " + entry.summary));

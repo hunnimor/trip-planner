@@ -1,0 +1,48 @@
+{
+  "region": "RU",
+  "source": "Россия · учебный каталог",
+  "version": "russia-demo-1",
+  "illustrative": true,
+  "records": [
+    {"id":"ru-kazan-kremlin","kind":"attraction","city":"Kazan","name":"Казанский кремль","description":"История Татарстана, архитектура, мечеть Кул-Шариф, музей-заповедник","price":0,"lat":55.798,"lon":49.106,"opens":"09:00","closes":"19:00"},
+    {"id":"ru-kazan-river","kind":"attraction","city":"Kazan","name":"Кремлёвская набережная","description":"Казанка, прогулка у воды, панорама Кремля и города","price":0,"lat":55.802,"lon":49.113,"opens":"08:00","closes":"22:00"},
+    {"id":"ru-kazan-park","kind":"attraction","city":"Kazan","name":"Чёрное озеро","description":"Парк в центре города, пруд, прогулка на свежем воздухе","price":0,"lat":55.793,"lon":49.119,"opens":"08:00","closes":"22:00"},
+    {"id":"ru-kazan-library","kind":"attraction","city":"Kazan","name":"Национальная библиотека Татарстана","description":"Культура, архитектура, выставки, современные общественные пространства","price":0,"lat":55.800,"lon":49.134,"opens":"09:00","closes":"20:00"},
+    {"id":"ru-kazan-old-town","kind":"attraction","city":"Kazan","name":"Старо-Татарская слобода","description":"Исторический квартал, татарская архитектура, прогулка у озера Кабан","price":0,"lat":55.777,"lon":49.117,"opens":"08:00","closes":"21:00"},
+    {"id":"ru-kazan-panorama","kind":"attraction","city":"Kazan","name":"Центр семьи «Казан»","description":"Архитектура, прогулка вокруг здания, вид на Казанку","price":0,"lat":55.812,"lon":49.105,"opens":"09:00","closes":"20:00"},
+    {"id":"ru-kazan-hotel-1","kind":"hotel","city":"Kazan","name":"Учебный отель у Кремля","description":"Центр, архитектура, пешком до Казанки","price":4400,"beds":2},
+    {"id":"ru-kazan-hotel-2","kind":"hotel","city":"Kazan","name":"Учебный отель у озера Кабан","description":"Тихий район, прогулка у воды, двухместный номер","price":3400,"beds":2},
+    {"id":"ru-kazan-hotel-3","kind":"hotel","city":"Kazan","name":"Учебный семейный отель в центре","description":"Центр, семейный номер, завтрак","price":5400,"beds":3},
+
+    {"id":"ru-spb-summer-garden","kind":"attraction","city":"Saint Petersburg","name":"Летний сад","description":"Сад, скульптуры, история, прогулка недалеко от Невы","price":0,"lat":59.945,"lon":30.336,"opens":"10:00","closes":"19:00"},
+    {"id":"ru-spb-new-holland","kind":"attraction","city":"Saint Petersburg","name":"Новая Голландия","description":"Остров, парк, прогулка у канала, городское пространство","price":0,"lat":59.929,"lon":30.289,"opens":"10:00","closes":"20:00"},
+    {"id":"ru-spb-palace-square","kind":"attraction","city":"Saint Petersburg","name":"Дворцовая площадь","description":"Архитектура, история города и Зимний дворец","price":0,"lat":59.939,"lon":30.315,"opens":"08:00","closes":"22:00"},
+    {"id":"ru-spb-russian-museum","kind":"attraction","city":"Saint Petersburg","name":"Русский музей","description":"Искусство, живопись, скульптура, музей","price":700,"lat":59.938,"lon":30.332,"opens":"10:00","closes":"18:00"},
+    {"id":"ru-spb-fortress","kind":"attraction","city":"Saint Petersburg","name":"Петропавловская крепость","description":"История, крепостная архитектура, вид на Неву, прогулка на острове","price":0,"lat":59.950,"lon":30.316,"opens":"09:00","closes":"20:00"},
+    {"id":"ru-spb-st-isaac-square","kind":"attraction","city":"Saint Petersburg","name":"Исаакиевская площадь","description":"Архитектура, историческая площадь и сквер","price":0,"lat":59.934,"lon":30.307,"opens":"08:00","closes":"21:00"},
+    {"id":"ru-spb-hotel-1","kind":"hotel","city":"Saint Petersburg","name":"Учебный отель у Невского проспекта","description":"Центр, метро, двухместный номер","price":4800,"beds":2},
+    {"id":"ru-spb-hotel-2","kind":"hotel","city":"Saint Petersburg","name":"Учебный отель у Обводного канала","description":"Метро, двухместный номер","price":3700,"beds":2},
+    {"id":"ru-spb-hotel-3","kind":"hotel","city":"Saint Petersburg","name":"Учебный семейный отель у Невы","description":"Прогулки у воды, семейный номер, завтрак","price":5900,"beds":3},
+
+    {"id":"ru-moscow-zaryadye","kind":"attraction","city":"Moscow","name":"Зарядье","description":"Парк у Москвы-реки, вид на Кремль и набережную","price":0,"lat":55.752,"lon":37.630,"opens":"08:00","closes":"22:00"},
+    {"id":"ru-moscow-vdnh","kind":"attraction","city":"Moscow","name":"ВДНХ","description":"Архитектура, выставки, сады и фонтаны","price":0,"lat":55.830,"lon":37.632,"opens":"09:00","closes":"21:00"},
+    {"id":"ru-moscow-gorky","kind":"attraction","city":"Moscow","name":"Парк Горького","description":"Прогулка у воды, парк, набережная, сад","price":0,"lat":55.729,"lon":37.603,"opens":"08:00","closes":"22:00"},
+    {"id":"ru-moscow-gallery","kind":"attraction","city":"Moscow","name":"Третьяковская галерея","description":"Музей русского искусства, живопись и история, галерея","price":700,"lat":55.741,"lon":37.620,"opens":"10:00","closes":"18:00"},
+    {"id":"ru-moscow-arbat","kind":"attraction","city":"Moscow","name":"Арбат","description":"Историческая пешеходная улица, городская архитектура","price":0,"lat":55.750,"lon":37.593,"opens":"08:00","closes":"22:00"},
+    {"id":"ru-moscow-hotel-1","kind":"hotel","city":"Moscow","name":"Учебный отель в Замоскворечье","description":"Исторический район, метро, прогулка до Третьяковской галереи","price":4600,"beds":2},
+    {"id":"ru-moscow-hotel-2","kind":"hotel","city":"Moscow","name":"Учебный семейный отель у Арбата","description":"Центр, завтрак, семейный номер","price":5700,"beds":3},
+
+    {"id":"ru-mow-kzn-air-am","kind":"flight","origin":"Moscow","city":"Kazan","name":"Учебный утренний рейс","description":"Москва → Казань","price":3300,"departure":"08:00","arrival":"09:35"},
+    {"id":"ru-mow-kzn-air-pm","kind":"flight","origin":"Moscow","city":"Kazan","name":"Учебный вечерний рейс","description":"Москва → Казань","price":2800,"departure":"17:00","arrival":"18:35"},
+    {"id":"ru-kzn-mow-air-am","kind":"flight","origin":"Kazan","city":"Moscow","name":"Учебный утренний рейс","description":"Казань → Москва","price":2900,"departure":"10:00","arrival":"11:35"},
+    {"id":"ru-kzn-mow-air-pm","kind":"flight","origin":"Kazan","city":"Moscow","name":"Учебный вечерний рейс","description":"Казань → Москва","price":3400,"departure":"19:30","arrival":"21:05"},
+    {"id":"ru-mow-kzn-train","kind":"train","origin":"Moscow","city":"Kazan","name":"Учебный дневной поезд","description":"Москва → Казань","price":2700,"departure":"07:30","arrival":"18:30"},
+    {"id":"ru-kzn-mow-train","kind":"train","origin":"Kazan","city":"Moscow","name":"Учебный дневной поезд","description":"Казань → Москва","price":2700,"departure":"09:30","arrival":"20:30"},
+
+    {"id":"ru-mow-spb-train-am","kind":"train","origin":"Moscow","city":"Saint Petersburg","name":"Учебный утренний поезд","description":"Москва → Санкт-Петербург","price":2900,"departure":"07:00","arrival":"11:00"},
+    {"id":"ru-mow-spb-train-pm","kind":"train","origin":"Moscow","city":"Saint Petersburg","name":"Учебный дневной поезд","description":"Москва → Санкт-Петербург","price":2500,"departure":"13:30","arrival":"17:30"},
+    {"id":"ru-mow-spb-train-late","kind":"train","origin":"Moscow","city":"Saint Petersburg","name":"Учебный вечерний поезд","description":"Москва → Санкт-Петербург","price":3400,"departure":"19:00","arrival":"23:00"},
+    {"id":"ru-spb-mow-train-am","kind":"train","origin":"Saint Petersburg","city":"Moscow","name":"Учебный утренний поезд","description":"Санкт-Петербург → Москва","price":2600,"departure":"08:00","arrival":"12:00"},
+    {"id":"ru-spb-mow-train-pm","kind":"train","origin":"Saint Petersburg","city":"Moscow","name":"Учебный вечерний поезд","description":"Санкт-Петербург → Москва","price":3100,"departure":"18:30","arrival":"22:30"}
+  ]
+}

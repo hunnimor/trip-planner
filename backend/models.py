@@ -5,12 +5,15 @@ from pydantic import BaseModel, Field, model_validator
 
 Kind = Literal["hotel", "attraction", "restaurant", "train", "flight"]
 Mode = Literal["baseline", "+dict", "+rag", "+agents", "+ensemble"]
+Currency = Literal["CNY", "RUB"]
+RegionCode = Literal["CN", "RU"]
 
 
 class Place(BaseModel):
     id: str
     kind: Kind
     city: str
+    region: RegionCode = "CN"
     name: str
     description: str = ""
     alias: str = ""
@@ -32,6 +35,7 @@ class TripRequest(BaseModel):
     days: int | None = Field(default=None, ge=2, le=3)
     guests: int | None = Field(default=None, ge=1, le=6)
     budget: int | None = Field(default=None, ge=1, le=1_000_000)
+    currency: Currency | None = None
     start_date: date | None = None
     model: str | None = Field(default=None, max_length=200)
     mode: Mode = "+agents"
@@ -43,6 +47,7 @@ class Trip(BaseModel):
     days: int = Field(ge=2, le=3)
     guests: int = Field(ge=1, le=6)
     budget: int = Field(ge=1, le=1_000_000)
+    currency: Currency = "CNY"
     interests: str = ""
     start_date: date | None = None
     transport: Literal["any", "train", "flight"] = "any"

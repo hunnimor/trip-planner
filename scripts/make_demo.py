@@ -51,4 +51,4 @@ for city, entries in hotels.items():
 for origin, city, name, departure, arrival, price in connections:
     records.append(dict(id=f"demo-{name}", kind="train", city=city, origin=origin, name=name, departure=departure, arrival=arrival, price=price))
 path = Path(__file__).resolve().parents[1] / "data/demo.json"
-path.write_text(json.dumps({"source": "Демонстрационный каталог", "version": "demo-1", "records": records}, ensure_ascii=False, indent=2) + "\n")
+path.write_text(json.dumps({"source": "Китай · учебный каталог", "version": "demo-1", "illustrative": True, "records": records}, ensure_ascii=False, indent=2) + "\n")

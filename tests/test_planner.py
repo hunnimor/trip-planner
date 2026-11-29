@@ -110,3 +110,51 @@ def test_non_retryable_provider_error_is_sanitized(tmp_path):
         assert len(store.calls("r2")) == 1
         assert store.calls("r2")[0]["response_hash"] is None
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("destination", ["Kazan", "Saint Petersburg"])
+def test_russian_routes_use_rubles_and_illustrative_source(client, destination):
+    request = {**REQUEST, "origin": "Moscow", "destination": destination, "budget": 30000}
+    data = client.post("/api/v1/trips", json=request).json()
+    assert data["status"] == "ready"
+    assert data["trip"]["currency"] == "RUB"
+    assert data["region"] == "RU"
+    assert data["source_version"] == "russia-demo-1"
+    assert data["illustrative"] is True
+    trip = Trip.model_validate(data["trip"])
+    for raw_plan in data["plans"]:
+        plan = Plan.model_validate(raw_plan)
+        assert not validate(trip, plan)
+        assert plan.total <= trip.budget
+        assert plan.hotel.region == plan.outbound.region == plan.inbound.region == "RU"
+
+
+def test_text_extracts_russian_region_and_budget(client):
+    data = client.post("/api/v1/trips", json={
+        "model": "local", "prompt": "Из Москвы в Казань на три дня вдвоём, общий бюджет 30 тысяч рублей",
+    }).json()
+    assert data["status"] == "ready"
+    assert data["trip"]["destination"] == "Kazan"
+    assert data["trip"]["budget"] == 30000
+    assert data["trip"]["currency"] == "RUB"
+
+
+@pytest.mark.parametrize("currency", ["CNY", None])
+def test_conflicting_trip_currency_needs_clarification(client, currency):
+    request = {**REQUEST, "origin": "Moscow", "destination": "Kazan", "currency": currency}
+    if currency is None:
+        request.update(budget=None, prompt="Бюджет 2000 юаней")
+    data = client.post("/api/v1/trips", json=request).json()
+    assert data["status"] == "clarify"
+    assert data["questions"] == [{"field": "budget", "question": "Для этого маршрута укажите общий бюджет в рублях."}]
+
+
+def test_public_inventory_has_regions_and_no_cross_catalog_routes(client):
+    settings = client.get("/api/v1/settings").json()
+    assert [(region["id"], region["currency"]) for region in settings["regions"]] == [("RU", "RUB"), ("CN", "CNY")]
+    assert {"origin": "Moscow", "destination": "Kazan"} in settings["routes"]
+    assert {"origin": "Moscow", "destination": "Beijing"} not in settings["routes"]
+    response = client.post("/api/v1/trips", json={**REQUEST, "origin": "Moscow", "destination": "Beijing"}).json()
+    assert response["status"] == "clarify"
+    assert response["questions"][0]["field"] == "destination"
+    assert client.post("/api/v1/trips", json=REQUEST).json()["trip"]["currency"] == "CNY"

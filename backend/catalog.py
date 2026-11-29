@@ -9,6 +9,11 @@ import httpx
 
 from .models import Kind, Place
 
+REGIONS = {
+    "RU": {"name": "Россия", "currency": "RUB", "sample_budget": 30000, "sample_route": ["Moscow", "Kazan"]},
+    "CN": {"name": "Китай", "currency": "CNY", "sample_budget": 4000, "sample_route": ["Beijing", "Shanghai"]},
+}
+
 ALIASES = {
     "пекин": "Beijing", "пекина": "Beijing", "beijing": "Beijing", "北京": "Beijing",
     "шанхай": "Shanghai", "шанхая": "Shanghai", "shanghai": "Shanghai", "上海": "Shanghai",
@@ -16,11 +21,17 @@ ALIASES = {
     "сучжоу": "Suzhou", "suzhou": "Suzhou", "苏州": "Suzhou",
     "нанкин": "Nanjing", "нанкина": "Nanjing", "nanjing": "Nanjing", "南京": "Nanjing",
     "чэнду": "Chengdu", "чунцин": "Chongqing", "гуанчжоу": "Guangzhou", "шэньчжэнь": "Shenzhen", "ухань": "Wuhan",
+    "москва": "Moscow", "москвы": "Moscow", "москву": "Moscow", "moscow": "Moscow",
+    "казань": "Kazan", "казани": "Kazan", "kazan": "Kazan",
+    "санкт-петербург": "Saint Petersburg", "санкт-петербурга": "Saint Petersburg", "saint petersburg": "Saint Petersburg",
+    "питер": "Saint Petersburg", "питера": "Saint Petersburg", "петербург": "Saint Petersburg", "петербурга": "Saint Petersburg",
+    "спб": "Saint Petersburg",
 }
 DESTINATION_NAMES = {
     "Beijing": "Пекин", "Shanghai": "Шанхай", "Hangzhou": "Ханчжоу",
     "Suzhou": "Сучжоу", "Nanjing": "Нанкин", "Chengdu": "Чэнду",
     "Chongqing": "Чунцин", "Guangzhou": "Гуанчжоу", "Shenzhen": "Шэньчжэнь", "Wuhan": "Ухань",
+    "Moscow": "Москва", "Kazan": "Казань", "Saint Petersburg": "Санкт-Петербург",
 }
 TERMS = {
     "музе": " museum gallery cultural history ", "истор": " history heritage museum cultural ",
@@ -57,12 +68,19 @@ def cosine(first: Counter, second: Counter) -> float:
 
 
 class Catalog:
-    def __init__(self, rows: list[Place], source: str, version: str):
+    def __init__(self, rows: list[Place], source: str, version: str, region_sources: dict | None = None):
         self.rows = rows
         self.source = source
         self.version = version
         self.by_id = {p.id: p for p in rows}
-        self.cities = sorted({p.city for p in rows} | {p.origin for p in rows if p.origin})
+        self.city_regions = {city: p.region for p in rows for city in (p.city, p.origin) if city}
+        self.cities = sorted(self.city_regions)
+        self.region_sources = region_sources or {
+            region: {"source": source, "version": version, "illustrative": False}
+            for region in set(self.city_regions.values())
+        }
+        rides = {(p.origin, p.city) for p in rows if p.origin and p.departure and p.arrival and p.departure < p.arrival}
+        self.route_pairs = sorted((origin, city) for origin, city in rides if (city, origin) in rides)
         self.glossary = {(p.city, p.kind, label.casefold()): p.id for p in rows
                          if p.kind not in {"train", "flight"} for label in (p.name, p.alias) if label}
         self.embeddings = None
@@ -79,9 +97,17 @@ class Catalog:
         self.avg_length = sum(sum(counts.values()) for counts in self.term_counts.values()) / max(1, len(self.documents))
 
     @classmethod
-    def load(cls, path: Path):
-        raw = json.loads(path.read_text())
-        return cls([Place.model_validate(row) for row in raw["records"]], raw["source"], raw["version"])
+    def load(cls, path: Path, *additional_catalogs: Path):
+        rows = []
+        region_sources = {}
+        for file in (path, *additional_catalogs):
+            raw = json.loads(file.read_text())
+            region = raw.get("region", "CN")
+            rows.extend(Place.model_validate({"region": region, **row}) for row in raw["records"])
+            region_sources[region] = {"source": raw["source"], "version": raw["version"],
+                                      "illustrative": raw.get("illustrative", False)}
+        primary = next(iter(region_sources.values()))
+        return cls(rows, primary["source"], primary["version"], region_sources)
 
     def enable_semantic(self, model_name: str, qdrant_url: str = "") -> None:
         from sentence_transformers import SentenceTransformer
@@ -188,7 +214,7 @@ class QdrantIndex:
 
 def load_catalog(root: Path) -> Catalog:
     imported = Path(os.getenv("CATALOG_PATH", str(root / "data/catalog.json")))
-    catalog = Catalog.load(imported if imported.exists() else root / "data/demo.json")
+    catalog = Catalog.load(imported if imported.exists() else root / "data/demo.json", root / "data/russia_demo.json")
     model = os.getenv("EMBEDDING_MODEL")
     if model:
         catalog.enable_semantic(model, os.getenv("QDRANT_URL", ""))

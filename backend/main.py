@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .catalog import DESTINATION_NAMES, load_catalog
+from .catalog import DESTINATION_NAMES, REGIONS, load_catalog
 from .llm import LLM, ProviderError, models
 from .models import TripRequest
 from .planner import plan_trip
@@ -60,7 +60,8 @@ def home():
 @app.get("/health")
 def health(request: Request):
     catalog = request.app.state.catalog
-    return {"status": "ok", "catalog": catalog.source, "records": len(catalog.rows), "vector_backend": catalog.vector_backend}
+    return {"status": "ok", "catalog": catalog.source, "records": len(catalog.rows),
+            "regions": sorted(catalog.region_sources), "vector_backend": catalog.vector_backend}
 
 
 @app.get("/api/v1/settings")
@@ -71,7 +72,10 @@ def settings(request: Request):
     return {
         "models": [{"id": m.id, "name": m.title, "provider": m.provider, "available": m.available} for m in choices.values()],
         "default_model": default,
-        "cities": [{"id": city, "name": DESTINATION_NAMES.get(city, city)} for city in catalog.cities],
+        "cities": [{"id": city, "name": DESTINATION_NAMES.get(city, city), "region": catalog.city_regions[city]} for city in catalog.cities],
+        "regions": [{"id": region, **info, **catalog.region_sources[region]} for region, info in REGIONS.items()
+                    if region in catalog.region_sources],
+        "routes": [{"origin": origin, "destination": city} for origin, city in catalog.route_pairs],
         "catalog": catalog.source, "records": len(catalog.rows), "version": catalog.version,
     }
 
