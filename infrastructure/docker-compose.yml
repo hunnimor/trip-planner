@@ -1,0 +1,37 @@
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile
+      args:
+        POETRY_EXTRAS: ${POETRY_EXTRAS:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      OPENAI_COMPAT_BASE_URL: ${OPENAI_COMPAT_BASE_URL:-}
+      OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
+      OPENAI_COMPAT_MODELS: ${OPENAI_COMPAT_MODELS:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      OLLAMA_MODELS: ${OLLAMA_MODELS:-}
+      HF_MODELS: ${HF_MODELS:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      QDRANT_URL: ${QDRANT_URL:-}
+      CATALOG_PATH: /catalog/catalog.json
+    volumes:
+      - ../data:/catalog:ro
+      - app-data:/app/data/local
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  qdrant:
+    image: qdrant/qdrant:v1.13.6
+    profiles: ["semantic"]
+    volumes:
+      - qdrant-data:/qdrant/storage
+volumes:
+  app-data:
+  qdrant-data:

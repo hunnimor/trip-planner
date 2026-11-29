@@ -63,7 +63,8 @@ class Catalog:
         self.version = version
         self.by_id = {p.id: p for p in rows}
         self.cities = sorted({p.city for p in rows} | {p.origin for p in rows if p.origin})
-        self.aliases = {p.alias.casefold(): p.id for p in rows if p.alias}
+        self.glossary = {(p.city, p.kind, label.casefold()): p.id for p in rows
+                         if p.kind not in {"train", "flight"} for label in (p.name, p.alias) if label}
         self.embeddings = None
         self.encoder = None
         self.qdrant = None
@@ -122,7 +123,7 @@ class Catalog:
         lexical_scores = {p.id: self.bm25(query_tokens, self.term_counts[p.id]) for p in candidates}
         literal = sorted(candidates, key=lambda p: (-lexical_scores[p.id], p.price, p.id))
         if mode == "+dict":
-            exact = self.aliases.get(query.strip().casefold())
+            exact = self.glossary.get((city, kind, query.strip().casefold()))
             return sorted(literal, key=lambda p: p.id != exact)[:limit]
         if self.encoder:
             query_vector = self.encoder.encode(raw, normalize_embeddings=True)

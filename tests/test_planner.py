@@ -1,0 +1,112 @@
+import asyncio
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.catalog import Catalog
+from backend.llm import LLM, Model, ProviderError
+from backend.main import app
+from backend.models import Plan, Trip
+from backend.solver import validate
+from backend.storage import Store
+
+ROOT = Path(__file__).resolve().parents[1]
+REQUEST = {"origin": "Beijing", "destination": "Shanghai", "days": 3, "guests": 2, "budget": 4000,
+           "prompt": "Музеи, архитектура и набережная", "model": "local"}
+
+
+@pytest.fixture
+def client(monkeypatch, tmp_path):
+    monkeypatch.setenv("CATALOG_PATH", str(ROOT / "data/demo.json"))
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    monkeypatch.setattr("backend.main.Store", lambda _: Store(tmp_path / "tests.sqlite3"))
+    with TestClient(app) as client:
+        yield client
+
+
+def test_route_has_budget_timeline_and_supervisor(client):
+    response = client.post("/api/v1/trips", json=REQUEST)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ready"
+    assert data["source_version"] == "demo-1"
+    assert data["retrieved"]
+    assert [entry["agent"] for entry in data["reasoning_log"]] == ["Validator", "Critic", "Supervisor"]
+    trip = Trip.model_validate(data["trip"])
+    for record in data["plans"]:
+        plan = Plan.model_validate(record)
+        assert not validate(trip, plan)
+        assert plan.total == plan.hotel_cost + plan.transport_cost + plan.visits_cost <= 4000
+        assert len(plan.days) == 3
+        assert len({v.place.id for day in plan.days for v in day.visits}) == sum(len(day.visits) for day in plan.days)
+    assert client.get("/api/v1/trips").json()[0]["id"] == data["id"]
+
+
+def test_free_text_and_required_fields(client):
+    data = client.post("/api/v1/trips", json={"model": "local", "prompt": "Из Пекина в Шанхай на 3 дня вдвоём до 4000 юаней. Хочу в музей."}).json()
+    assert data["trip"]["origin"] == "Beijing"
+    assert data["trip"]["guests"] == 2
+    data = client.post("/api/v1/trips", json={"origin": "Beijing", "model": "local"}).json()
+    assert data["status"] == "clarify"
+    assert {q["field"] for q in data["questions"]} == {"destination", "days", "guests", "budget"}
+
+
+@pytest.mark.parametrize("mode", ["baseline", "+dict", "+rag", "+agents", "+ensemble"])
+def test_modes_and_feedback(client, mode):
+    response = client.post("/api/v1/trips", json={**REQUEST, "mode": mode})
+    data = response.json()
+    assert data["mode"] == mode
+    assert bool(data["retrieved"]) == (mode != "baseline")
+    assert client.get(f"/api/v1/requests/{data['id']}/reasoning_log").status_code == 200
+    assert client.put(f"/api/v1/trips/{data['id']}/feedback", json={"status": "confirmed"}).status_code == 204
+    assert client.post("/api/v1/trips", json=REQUEST).json()["verified_examples"] == 1
+    client.cookies.clear()
+    assert client.get(f"/api/v1/requests/{data['id']}/reasoning_log").status_code == 404
+
+
+def test_budget_and_backend_availability(client):
+    assert client.post("/api/v1/trips", json={**REQUEST, "budget": 1}).json()["status"] == "unsatisfied"
+    assert client.post("/api/v1/trips", json={**REQUEST, "model": "deepseek:deepseek-flash"}).status_code == 422
+    assert client.get("/api/v1/settings").json()["default_model"] == "local"
+
+
+def test_rank_fusion_finds_inventory_matches():
+    catalogue = Catalog.load(ROOT / "data/demo.json")
+    hit = catalogue.search("Shanghai", "attraction", "набережная", "+rag", limit=1)[0]
+    assert hit.name == "The Bund"
+    assert catalogue.search("Shanghai", "attraction", "上海博物馆", "+dict", limit=1)[0].name == "Shanghai Museum"
+
+
+def test_deepseek_calls_openai_endpoint_and_logs_hashes(tmp_path):
+    async def run():
+        store = Store(tmp_path / "model.sqlite3")
+        def mock(request):
+            assert request.url == "https://api.deepseek.com/chat/completions"
+            assert request.headers["authorization"] == "Bearer fake-test-token"
+            return httpx.Response(200, json={"choices": [{"message": {"content": '{"score":8}'}}], "usage": {"total_tokens": 18}})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(mock)) as client:
+            llm = LLM(client, store)
+            model = Model("ds", "DeepSeek", "deepseek", "deepseek-flash", "https://api.deepseek.com", "fake-test-token")
+            assert await llm.json(model, "r1", "Critic", "JSON", {"request": "a"}) == {"score": 8}
+        log = store.calls("r1")[0]
+        assert log["tokens"] == 18
+        assert log["status"] == "success"
+        assert len(log["prompt_hash"]) == len(log["response_hash"]) == 64
+        assert "fake-test-token" not in str(log)
+    asyncio.run(run())
+
+
+def test_non_retryable_provider_error_is_sanitized(tmp_path):
+    async def run():
+        store = Store(tmp_path / "model.sqlite3")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(401, text="private"))) as client:
+            llm = LLM(client, store)
+            model = Model("ds", "DeepSeek", "deepseek", "deepseek-flash", "https://api.deepseek.com", "fake-test-token")
+            with pytest.raises(ProviderError, match="HTTP 401"):
+                await llm.json(model, "r2", "Critic", "JSON", {})
+        assert len(store.calls("r2")) == 1
+        assert store.calls("r2")[0]["response_hash"] is None
+    asyncio.run(run())

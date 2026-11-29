@@ -128,7 +128,9 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps({"source": "ChinaTravel Sandbox", "version": "2026.08.2", "records": list(entries.values())}, ensure_ascii=False))
     print(f"Импортировано {len(entries)} записей", dict(Counter(p["kind"] for p in entries.values())))
-    print(f"Справочник: {len({(p['city'], p['kind'], p['name'], p['alias']) for p in entries.values() if p['alias']})} пар названий")
+    glossary = {(p["city"], p["kind"], name.casefold()) for p in entries.values()
+                if p["kind"] not in {"train", "flight"} for name in (p["name"], p["alias"]) if name}
+    print(f"Справочник: {len(glossary)} уникальных ключей каталога")
 
 
 if __name__ == "__main__":
