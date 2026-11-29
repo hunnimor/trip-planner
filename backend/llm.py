@@ -1,0 +1,119 @@
+import asyncio
+import hashlib
+import json
+import os
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from functools import lru_cache
+from time import monotonic
+
+import httpx
+
+from .storage import Store
+
+
+class ProviderError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Model:
+    id: str
+    title: str
+    provider: str
+    name: str
+    base_url: str = ""
+    key: str = ""
+
+    @property
+    def available(self) -> bool:
+        return self.provider in {"local", "ollama", "huggingface"} or bool(self.key)
+
+
+def models() -> dict[str, Model]:
+    demo = Model("local", "Проверка маршрута", "local", "rules")
+    default = os.getenv("DEEPSEEK_MODEL") or "deepseek-flash"
+    configured = {demo.id: demo}
+    for name in dict.fromkeys((default, "deepseek-flash", "deepseek-v4-pro")):
+        model = Model(f"deepseek:{name}", name, "deepseek", name, "https://api.deepseek.com", os.getenv("DEEPSEEK_API_KEY", ""))
+        configured[model.id] = model
+    sources = (
+        ("compatible", "OPENAI_COMPAT_MODELS", os.getenv("OPENAI_COMPAT_BASE_URL", ""), os.getenv("OPENAI_COMPAT_API_KEY", "")),
+        ("ollama", "OLLAMA_MODELS", os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1"), ""),
+        ("huggingface", "HF_MODELS", "", ""),
+    )
+    for provider, variable, base_url, key in sources:
+        if provider == "compatible" and not base_url:
+            continue
+        for name in filter(None, map(str.strip, os.getenv(variable, "").split(","))):
+            model = Model(f"{provider}:{name}", name, provider, name, base_url.rstrip("/"), key)
+            configured[model.id] = model
+    return configured
+
+
+@lru_cache(maxsize=1)
+def hf_pipeline(model: str):
+    from transformers import pipeline
+
+    return pipeline("text-generation", model=model)
+
+
+def hf_generate(model: str, prompt: str) -> str:
+    return hf_pipeline(model)(prompt, max_new_tokens=700, do_sample=False, return_full_text=False)[0]["generated_text"]
+
+
+class LLM:
+    def __init__(self, client: httpx.AsyncClient, store: Store) -> None:
+        self.client = client
+        self.store = store
+
+    async def json(self, model: Model, request_id: str, agent: str, system: str, payload: dict) -> dict:
+        text = json.dumps(payload, ensure_ascii=False)
+        for attempt in range(2):
+            start = monotonic()
+            content = ""
+            usage = None
+            outcome = "error"
+            try:
+                if model.provider == "huggingface":
+                    content = await asyncio.to_thread(hf_generate, model.name, f"{system}\n{text}\nJSON:")
+                else:
+                    params = {
+                        "model": model.name,
+                        "messages": [{"role": "system", "content": system}, {"role": "user", "content": text}],
+                        "response_format": {"type": "json_object"},
+                        "max_tokens": 1200,
+                        "temperature": 0.2,
+                    }
+                    if model.provider == "deepseek":
+                        params["thinking"] = {"type": "disabled"}
+                    response = await self.client.post(
+                        f"{model.base_url}/chat/completions",
+                        headers={"Authorization": f"Bearer {model.key}"} if model.key else {},
+                        json=params,
+                    )
+                    response.raise_for_status()
+                    result = response.json()
+                    usage = (result.get("usage") or {}).get("total_tokens")
+                    content = result["choices"][0]["message"]["content"] or ""
+                value = json.loads(content)
+                if not isinstance(value, dict):
+                    raise ValueError("Expected JSON object")
+                outcome = "success"
+                return value
+            except httpx.HTTPStatusError as error:
+                if error.response.status_code not in {408, 429, 500, 502, 503, 504} or attempt:
+                    raise ProviderError(f"Провайдер вернул HTTP {error.response.status_code}.") from error
+            except (httpx.RequestError, ValueError, KeyError, IndexError, TypeError, ImportError, RuntimeError) as error:
+                if attempt:
+                    raise ProviderError("Модель недоступна или вернула некорректный JSON.") from error
+            finally:
+                self.store.log_call({
+                    "request_id": request_id, "agent": agent, "provider": model.provider, "model": model.name,
+                    "prompt_hash": hashlib.sha256(f"{system}\n{text}".encode()).hexdigest(),
+                    "response_hash": hashlib.sha256(content.encode()).hexdigest() if content else None,
+                    "tokens": usage, "latency_ms": round((monotonic() - start) * 1000),
+                    "status": outcome, "created_at": datetime.now(timezone.utc).isoformat(),
+                })
+            await asyncio.sleep(0.35)
+        raise ProviderError("Провайдер недоступен.")
