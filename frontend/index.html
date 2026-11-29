@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#163d34">
+  <title>Маршрут — планировщик путешествий</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script defer src="/assets/app.js"></script>
+</head>
+<body>
+  <header class="site-header wrap">
+    <a class="brand" href="/" aria-label="Маршрут, главная"><span class="brand-mark">↗</span> Маршрут</a>
+    <nav aria-label="Навигация">
+      <button type="button" class="nav-link active" id="new-trip">Планировщик</button>
+      <button type="button" class="nav-link" id="history">Мои поездки</button>
+    </nav>
+    <button type="button" id="open-settings" class="settings"><span aria-hidden="true">☷</span> Настройки</button>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="overline">Планировщик путешествий</p>
+        <h1>Куда едем<br>дальше?</h1>
+        <p class="hero-text">Опишите поездку. Подберём дорогу, отель и места для каждого дня, а затем сведём всё в одну смету.</p>
+      </div>
+      <span class="location"><span aria-hidden="true">⌖</span> Чжанцзяцзе, Китай</span>
+    </section>
+    <section id="planner" class="planner" aria-label="Параметры поездки">
+      <form id="trip-form">
+        <div class="field-row">
+          <label class="field"><span>Откуда</span><select id="origin" name="origin" aria-label="Откуда"></select></label>
+          <button type="button" class="swap" id="swap" title="Поменять города местами" aria-label="Поменять города местами">⇄</button>
+          <label class="field"><span>Куда</span><select id="destination" name="destination" aria-label="Куда"></select></label>
+          <label class="field"><span>Поездка</span><select name="days" aria-label="Продолжительность"><option value="2">2 дня</option><option selected value="3">3 дня</option></select></label>
+          <label class="field"><span>Путешественники</span><select name="guests"><option value="1">1 человек</option><option selected value="2">2 человека</option><option value="3">3 человека</option><option value="4">4 человека</option><option value="5">5 человек</option><option value="6">6 человек</option></select></label>
+          <label class="field"><span>Бюджет поездки, ¥</span><input name="budget" type="number" min="1" max="1000000" value="4000" placeholder="4 000"></label>
+        </div>
+        <div class="prompt-row">
+          <label class="prompt-field"><span>Что вам хочется?</span><textarea name="prompt" rows="2" maxlength="3000" placeholder="Музей, прогулка у воды и отель рядом с метро…"></textarea></label>
+          <button class="primary" id="submit" type="submit">Собрать поездку <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="form-footer"><p id="catalog-info" class="data-note">Подключаем каталог…</p><label class="text-only"><input id="text-only" type="checkbox"> Только текстом</label></div>
+      </form>
+    </section>
+    <section id="result" class="dynamic" aria-live="polite" hidden></section>
+    <section id="examples" class="example-section">
+      <div class="section-heading"><div><p class="overline">Готовые запросы</p><h2>Идеи для поездки</h2></div></div>
+      <div class="examples">
+        <button class="example" type="button" data-origin="Beijing" data-destination="Shanghai" data-budget="4000" data-prompt="Музеи, архитектура и прогулка по набережной"><span class="example-symbol">◈</span><strong>Шанхай на выходные</strong><span>Музеи и прогулки у воды</span><i aria-hidden="true">↗</i></button>
+        <button class="example" type="button" data-origin="Shanghai" data-destination="Hangzhou" data-budget="2200" data-prompt="Сады, природа и спокойные прогулки возле озера"><span class="example-symbol">✳</span><strong>Ханчжоу без спешки</strong><span>Сады и прогулка у озера</span><i aria-hidden="true">↗</i></button>
+        <button class="example" type="button" data-origin="Shanghai" data-destination="Beijing" data-budget="4200" data-prompt="История, парки и традиционная архитектура"><span class="example-symbol">◉</span><strong>История Пекина</strong><span>Архитектура и музей</span><i aria-hidden="true">↗</i></button>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap site-footer"><span>Маршрут</span><a href="/docs">Документация API ↗</a></footer>
+  <dialog id="settings-dialog">
+    <header class="dialog-heading"><div><p class="overline">Маршрут</p><h2>Настройки</h2></div><button type="button" class="icon-button" id="close-settings" aria-label="Закрыть настройки">×</button></header>
+    <form id="settings-form">
+      <label class="dialog-field">Модель<select id="model-select" name="model"></select></label>
+      <p class="muted" id="model-note"></p>
+      <label class="dialog-field">Режим проверки<select id="mode-select" name="mode">
+        <option value="+agents">Гибридный поиск и агенты</option><option value="baseline">Базовая модель</option><option value="+dict">Со справочником</option><option value="+rag">Гибридный поиск</option><option value="+ensemble">Ансамбль методов</option>
+      </select></label>
+      <button type="submit" class="primary">Сохранить</button>
+    </form>
+  </dialog>
+</body>
+</html>
