@@ -1,0 +1,325 @@
+{
+  "source": "Демонстрационный каталог",
+  "version": "demo-1",
+  "records": [
+    {
+      "id": "Shanghai-attraction-0",
+      "kind": "attraction",
+      "city": "Shanghai",
+      "name": "The Bund",
+      "description": "Historic architecture, waterfront promenade, skyline and river walk",
+      "price": 0,
+      "opens": "06:00",
+      "closes": "22:00",
+      "alias": "外滩"
+    },
+    {
+      "id": "Shanghai-attraction-1",
+      "kind": "attraction",
+      "city": "Shanghai",
+      "name": "Shanghai Museum",
+      "description": "History, Bronze Age collections, Chinese art and calligraphy museum",
+      "price": 0,
+      "opens": "09:00",
+      "closes": "17:00",
+      "alias": "上海博物馆"
+    },
+    {
+      "id": "Shanghai-attraction-2",
+      "kind": "attraction",
+      "city": "Shanghai",
+      "name": "Yuyuan Garden",
+      "description": "Classical garden, architecture, pavilions and small ponds",
+      "price": 40,
+      "opens": "09:00",
+      "closes": "16:30",
+      "alias": "豫园"
+    },
+    {
+      "id": "Shanghai-attraction-3",
+      "kind": "attraction",
+      "city": "Shanghai",
+      "name": "Shanghai Urban Planning Exhibition Center",
+      "description": "Architecture, urban history and city planning museum",
+      "price": 0,
+      "opens": "09:00",
+      "closes": "17:00",
+      "alias": "上海城市规划展示馆"
+    },
+    {
+      "id": "Shanghai-attraction-4",
+      "kind": "attraction",
+      "city": "Shanghai",
+      "name": "Century Park",
+      "description": "Nature, gardens and a lakeside walk",
+      "price": 0,
+      "opens": "08:00",
+      "closes": "19:00",
+      "alias": "世纪公园"
+    },
+    {
+      "id": "Shanghai-attraction-5",
+      "kind": "attraction",
+      "city": "Shanghai",
+      "name": "M50 Art District",
+      "description": "Contemporary art galleries and industrial architecture",
+      "price": 0,
+      "opens": "10:00",
+      "closes": "18:00",
+      "alias": "莫干山路50号"
+    },
+    {
+      "id": "Beijing-attraction-0",
+      "kind": "attraction",
+      "city": "Beijing",
+      "name": "Jingshan Park",
+      "description": "Historic garden, outdoor walk and city views",
+      "price": 10,
+      "opens": "06:30",
+      "closes": "20:00",
+      "alias": "景山公园"
+    },
+    {
+      "id": "Beijing-attraction-1",
+      "kind": "attraction",
+      "city": "Beijing",
+      "name": "Capital Museum",
+      "description": "History, traditional architecture and Chinese art",
+      "price": 0,
+      "opens": "09:00",
+      "closes": "17:00",
+      "alias": "首都博物馆"
+    },
+    {
+      "id": "Beijing-attraction-2",
+      "kind": "attraction",
+      "city": "Beijing",
+      "name": "Temple of Heaven",
+      "description": "Historic architecture, park and gardens",
+      "price": 30,
+      "opens": "08:00",
+      "closes": "17:00",
+      "alias": "天坛"
+    },
+    {
+      "id": "Beijing-attraction-3",
+      "kind": "attraction",
+      "city": "Beijing",
+      "name": "798 Art Zone",
+      "description": "Contemporary art and galleries",
+      "price": 0,
+      "opens": "10:00",
+      "closes": "18:00",
+      "alias": "798艺术区"
+    },
+    {
+      "id": "Beijing-attraction-4",
+      "kind": "attraction",
+      "city": "Beijing",
+      "name": "Olympic Forest Park",
+      "description": "Nature, gardens, lake and outdoor promenade",
+      "price": 0,
+      "opens": "07:00",
+      "closes": "20:00",
+      "alias": "奥林匹克森林公园"
+    },
+    {
+      "id": "Hangzhou-attraction-0",
+      "kind": "attraction",
+      "city": "Hangzhou",
+      "name": "West Lake",
+      "description": "Lake, gardens, waterfront walking and heritage",
+      "price": 0,
+      "opens": "06:00",
+      "closes": "21:00",
+      "alias": "西湖"
+    },
+    {
+      "id": "Hangzhou-attraction-1",
+      "kind": "attraction",
+      "city": "Hangzhou",
+      "name": "China National Silk Museum",
+      "description": "History, textile museum and gardens",
+      "price": 0,
+      "opens": "09:00",
+      "closes": "17:00",
+      "alias": "中国丝绸博物馆"
+    },
+    {
+      "id": "Hangzhou-attraction-2",
+      "kind": "attraction",
+      "city": "Hangzhou",
+      "name": "Lingyin Temple",
+      "description": "Temple architecture, forest and history",
+      "price": 45,
+      "opens": "08:00",
+      "closes": "17:00",
+      "alias": "灵隐寺"
+    },
+    {
+      "id": "Hangzhou-attraction-3",
+      "kind": "attraction",
+      "city": "Hangzhou",
+      "name": "Hangzhou Botanical Garden",
+      "description": "Botanical garden and park",
+      "price": 15,
+      "opens": "07:00",
+      "closes": "17:00",
+      "alias": "杭州植物园"
+    },
+    {
+      "id": "Hangzhou-attraction-4",
+      "kind": "attraction",
+      "city": "Hangzhou",
+      "name": "Hefang Street",
+      "description": "Architecture, history and local shops",
+      "price": 0,
+      "opens": "09:00",
+      "closes": "21:00",
+      "alias": "河坊街"
+    },
+    {
+      "id": "Shanghai-hotel-0",
+      "kind": "hotel",
+      "city": "Shanghai",
+      "name": "Riverside House",
+      "description": "waterfront, near metro",
+      "price": 420,
+      "beds": 2
+    },
+    {
+      "id": "Shanghai-hotel-1",
+      "kind": "hotel",
+      "city": "Shanghai",
+      "name": "Garden Courtyard",
+      "description": "quiet, garden, breakfast",
+      "price": 370,
+      "beds": 2
+    },
+    {
+      "id": "Shanghai-hotel-2",
+      "kind": "hotel",
+      "city": "Shanghai",
+      "name": "People’s Square Rooms",
+      "description": "central, near metro, family rooms",
+      "price": 530,
+      "beds": 2
+    },
+    {
+      "id": "Beijing-hotel-0",
+      "kind": "hotel",
+      "city": "Beijing",
+      "name": "North Gate Inn",
+      "description": "neighborhood hotel near subway",
+      "price": 320,
+      "beds": 2
+    },
+    {
+      "id": "Beijing-hotel-1",
+      "kind": "hotel",
+      "city": "Beijing",
+      "name": "Courtyard Garden Hotel",
+      "description": "garden, historic architecture, breakfast",
+      "price": 480,
+      "beds": 2
+    },
+    {
+      "id": "Hangzhou-hotel-0",
+      "kind": "hotel",
+      "city": "Hangzhou",
+      "name": "West Lake Rooms",
+      "description": "close to lake and park, quiet",
+      "price": 360,
+      "beds": 2
+    },
+    {
+      "id": "Hangzhou-hotel-1",
+      "kind": "hotel",
+      "city": "Hangzhou",
+      "name": "Metro House Hangzhou",
+      "description": "near metro and railway station",
+      "price": 280,
+      "beds": 2
+    },
+    {
+      "id": "demo-G101",
+      "kind": "train",
+      "city": "Shanghai",
+      "origin": "Beijing",
+      "name": "G101",
+      "departure": "07:30",
+      "arrival": "12:00",
+      "price": 553
+    },
+    {
+      "id": "demo-G17",
+      "kind": "train",
+      "city": "Shanghai",
+      "origin": "Beijing",
+      "name": "G17",
+      "departure": "13:15",
+      "arrival": "17:45",
+      "price": 553
+    },
+    {
+      "id": "demo-G28",
+      "kind": "train",
+      "city": "Beijing",
+      "origin": "Shanghai",
+      "name": "G28",
+      "departure": "18:00",
+      "arrival": "22:35",
+      "price": 565
+    },
+    {
+      "id": "demo-G14",
+      "kind": "train",
+      "city": "Beijing",
+      "origin": "Shanghai",
+      "name": "G14",
+      "departure": "11:55",
+      "arrival": "16:35",
+      "price": 553
+    },
+    {
+      "id": "demo-G7315",
+      "kind": "train",
+      "city": "Hangzhou",
+      "origin": "Shanghai",
+      "name": "G7315",
+      "departure": "08:00",
+      "arrival": "08:55",
+      "price": 83
+    },
+    {
+      "id": "demo-G7342",
+      "kind": "train",
+      "city": "Shanghai",
+      "origin": "Hangzhou",
+      "name": "G7342",
+      "departure": "18:30",
+      "arrival": "19:28",
+      "price": 83
+    },
+    {
+      "id": "demo-G31",
+      "kind": "train",
+      "city": "Hangzhou",
+      "origin": "Beijing",
+      "name": "G31",
+      "departure": "08:00",
+      "arrival": "12:38",
+      "price": 632
+    },
+    {
+      "id": "demo-G40",
+      "kind": "train",
+      "city": "Beijing",
+      "origin": "Hangzhou",
+      "name": "G40",
+      "departure": "17:45",
+      "arrival": "22:38",
+      "price": 632
+    }
+  ]
+}
