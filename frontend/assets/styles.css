@@ -94,3 +94,11 @@ dialog .primary{width:100%;margin-top:5px}
 @media(max-width:540px){.form-footer{align-items:start;flex-direction:column;gap:4px}}
 .region-field{display:flex;align-items:center;gap:8px;margin:0 0 10px 3px;color:var(--muted);font-size:13px;font-weight:700}
 .region-field select{background:var(--tint);color:var(--ink);border:0;border-radius:30px;padding:6px 10px;cursor:pointer}
+.plan-overview{margin:0 0 14px;padding:19px 22px;background:#e9eee4;border-radius:17px;color:var(--ink)}
+.plan-overview h3{margin:0 0 7px;font-size:19px}
+.plan-overview p:last-child,.line-item .stop-note:last-child{margin-bottom:0}
+.plan-overview .assessment{font-size:14px;color:var(--muted)}
+.day-note{font-size:13px;color:var(--muted);line-height:1.45}
+.line-item .stop-note{max-width:61ch;font-size:14px;line-height:1.55;margin-bottom:6px;overflow-wrap:anywhere}
+.guide-link{display:inline-block;font-size:12px;font-weight:700;color:var(--green);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:540px){.line-item{grid-template-columns:1fr;gap:4px}}

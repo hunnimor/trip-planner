@@ -16,6 +16,8 @@ class Place(BaseModel):
     region: RegionCode = "CN"
     name: str
     description: str = ""
+    guide_note: str = ""
+    guide_source: str = ""
     alias: str = ""
     price: int = Field(ge=0)
     lat: float | None = None

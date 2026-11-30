@@ -179,3 +179,28 @@ def test_model_interest_list_is_accepted_when_form_already_sets_route(client, mo
     assert trip["trip"]["interests"] == "история, прогулка у воды"
     assert trip["trip"]["transport"] == "any"
     assert trip["critic_score"] == 9
+
+
+def test_city_schedule_excludes_far_stop_and_reserves_both_transfers():
+    from datetime import time
+
+    from backend.models import Place
+    from backend.planner import explain_plan
+    from backend.solver import make_plans
+
+    trip = Trip(origin="Shanghai", destination="Hangzhou", days=2, guests=2, budget=1000)
+    outbound = Place(id="out", name="Train", city="Hangzhou", origin="Shanghai", kind="train",
+                     price=50, departure=time(8), arrival=time(9))
+    inbound = Place(id="back", name="Train", city="Shanghai", origin="Hangzhou", kind="train",
+                    price=50, departure=time(18), arrival=time(19))
+    hotel = Place(id="hotel", name="Hotel", city="Hangzhou", kind="hotel", price=100,
+                  beds=2, lat=30.25, lon=120.15)
+    nearby = Place(id="nearby", name="Lake", city="Hangzhou", kind="attraction", price=10,
+                   opens=time(8), closes=time(18), lat=30.24, lon=120.15)
+    distant = nearby.model_copy(update={"id": "far", "name": "Remote lake", "lat": 29.2})
+
+    plan = make_plans(trip, [outbound], [inbound], [hotel], [distant, nearby])[0]
+    assert not validate(trip, plan)
+    assert [visit.place.id for day in plan.days for visit in day.visits] == ["nearby"]
+    assert plan.days[0].visits[0].starts == time(10, 20)
+    assert explain_plan(plan)["days"][0]["transfer_minutes"] == 40

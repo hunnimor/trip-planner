@@ -4,6 +4,8 @@ from itertools import product
 
 from .models import Day, Place, Plan, Trip, Visit
 
+MAX_CITY_LEG_KM = 25
+
 
 def minute(t: time) -> int:
     return t.hour * 60 + t.minute
@@ -13,21 +15,34 @@ def clock(value: int) -> time:
     return time(value // 60, value % 60)
 
 
-def travel_gap(first: Place, second: Place) -> int:
+def distance_km(first: Place, second: Place) -> float | None:
     if None in (first.lat, first.lon, second.lat, second.lon):
-        return 35
-    # Estimate in-city transfer time from distance rather than promise live routing.
+        return None
     lat = math.radians((first.lat + second.lat) / 2)
-    distances = math.hypot((first.lat - second.lat) * 111, (first.lon - second.lon) * 111 * math.cos(lat))
-    return max(20, math.ceil(distances * 4 + 15))
+    return math.hypot((first.lat - second.lat) * 111, (first.lon - second.lon) * 111 * math.cos(lat))
 
 
-def schedule(trip: Trip, outbound: Place, inbound: Place, attractions: list[Place], available: int) -> list[Day]:
+def travel_gap(first: Place, second: Place) -> int:
+    distance = distance_km(first, second)
+    return 35 if distance is None else max(20, math.ceil(distance * 4 + 15))
+
+
+def too_far(first: Place, second: Place) -> bool:
+    distance = distance_km(first, second)
+    return distance is not None and distance > MAX_CITY_LEG_KM
+
+
+def day_window(trip: Trip, day: int, outbound: Place, inbound: Place) -> tuple[int, int]:
+    arrival = minute(outbound.arrival) + (95 if outbound.kind == "flight" else 60)
+    departure = minute(inbound.departure) - (120 if inbound.kind == "flight" else 60)
+    return max(9 * 60, arrival) if day == 1 else 9 * 60, min(19 * 60, departure) if day == trip.days else 19 * 60
+
+
+def schedule(trip: Trip, outbound: Place, inbound: Place, hotel: Place, attractions: list[Place], available: int) -> list[Day]:
     days = []
     seen = set()
     for number in range(1, trip.days + 1):
-        start = minute(outbound.arrival) + (95 if outbound.kind == "flight" else 60) if number == 1 else 9 * 60
-        stop = minute(inbound.departure) - (120 if inbound.kind == "flight" else 60) if number == trip.days else 19 * 60
+        start, stop = day_window(trip, number, outbound, inbound)
         if start >= stop:
             days.append(Day(number=number, visits=[]))
             continue
@@ -35,10 +50,12 @@ def schedule(trip: Trip, outbound: Place, inbound: Place, attractions: list[Plac
         for place in attractions:
             if place.id in seen or place.price * trip.guests > available or not place.opens or not place.closes:
                 continue
-            offset = travel_gap(visits[-1].place, place) if visits else 0
-            begins = max(start + offset, minute(place.opens))
+            previous = visits[-1].place if visits else hotel
+            if too_far(hotel, place) or too_far(previous, place):
+                continue
+            begins = max(start + travel_gap(previous, place), minute(place.opens))
             ends = begins + 60
-            if ends > min(stop, minute(place.closes)):
+            if ends > minute(place.closes) or ends + travel_gap(place, hotel) > stop:
                 continue
             visits.append(Visit(place=place, starts=clock(begins), ends=clock(ends)))
             seen.add(place.id)
@@ -53,7 +70,8 @@ def schedule(trip: Trip, outbound: Place, inbound: Place, attractions: list[Plac
 def eligible_rides(choices: list[Place], departing: bool) -> list[Place]:
     same_day = [p for p in choices if p.departure and p.arrival and p.departure < p.arrival]
     timing = (lambda p: p.arrival) if departing else (lambda p: -minute(p.departure))
-    return list({p.id: p for p in sorted(same_day, key=lambda p: (p.price, timing(p)))[:5] + sorted(same_day, key=timing)[:4]}.values())
+    daytime = [p for p in same_day if p.departure >= time(7) and p.arrival <= time(22)]
+    return list({p.id: p for p in sorted(daytime, key=timing)[:4] + sorted(same_day, key=lambda p: (p.price, timing(p)))[:5] + sorted(same_day, key=timing)[:4]}.values())
 
 
 def make_plans(trip: Trip, outbound: list[Place], inbound: list[Place], lodging: list[Place], attractions: list[Place]) -> list[Plan]:
@@ -68,7 +86,7 @@ def make_plans(trip: Trip, outbound: list[Place], inbound: list[Place], lodging:
         remaining = trip.budget - transport_cost - hotel_cost
         if remaining < 0:
             continue
-        days = schedule(trip, there, back, attractions, remaining)
+        days = schedule(trip, there, back, hotel, attractions, remaining)
         visits_cost = sum(v.place.price * trip.guests for day in days for v in day.visits)
         if not any(day.visits for day in days):
             continue
@@ -79,6 +97,7 @@ def make_plans(trip: Trip, outbound: list[Place], inbound: list[Place], lodging:
     hotels = {p.id: index for index, p in enumerate(lodging)}
     return sorted(result, key=lambda p: (
         -sum(len(d.visits) for d in p.days),
+        p.outbound.departure < time(7) or p.inbound.arrival > time(22),
         sum(relevance[v.place.id] for d in p.days for v in d.visits),
         hotels[p.hotel.id], p.total,
     ))
@@ -101,17 +120,18 @@ def validate(trip: Trip, plan: Plan) -> list[str]:
         errors.append("Не хватает дней маршрута.")
     seen = set()
     for day in plan.days:
-        last = None
+        start, stop = day_window(trip, day.number, outbound, inbound)
+        previous = hotel
         for visit in day.visits:
             place = visit.place
             if place.id in seen or place.city != trip.destination or not (place.opens and place.closes and place.opens <= visit.starts < visit.ends <= place.closes):
                 errors.append(f"Остановка {place.name} конфликтует с маршрутом или часами работы.")
-            if last and minute(last.ends) + travel_gap(last.place, place) > minute(visit.starts):
+            if too_far(hotel, place) or too_far(previous, place):
+                errors.append(f"Остановка {place.name} слишком далеко для городского маршрута.")
+            if start + travel_gap(previous, place) > minute(visit.starts):
                 errors.append(f"Недостаточно времени на переезд к {place.name}.")
-            if day.number == 1 and minute(visit.starts) < minute(outbound.arrival) + (95 if outbound.kind == "flight" else 60):
-                errors.append("Остановка назначена слишком рано после прибытия.")
-            if day.number == trip.days and minute(visit.ends) > minute(inbound.departure) - (120 if inbound.kind == "flight" else 60):
-                errors.append("Остановка назначена слишком поздно перед отправлением.")
             seen.add(place.id)
-            last = visit
+            start, previous = minute(visit.ends), place
+        if day.visits and start + travel_gap(previous, hotel) > stop:
+            errors.append("Недостаточно времени на возвращение в район отеля.")
     return errors

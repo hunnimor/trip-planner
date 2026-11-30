@@ -9,7 +9,7 @@ RUN if [ -n "$POETRY_EXTRAS" ]; then poetry install --only main --no-interaction
 COPY backend ./backend
 COPY frontend ./frontend
 COPY scripts ./scripts
-COPY data/demo.json data/russia_demo.json ./data/
+COPY data/demo.json data/russia_demo.json data/guide_notes.json ./data/
 RUN useradd --create-home travel && mkdir -p /app/data/local && chown -R travel:travel /app/data/local
 USER travel
 EXPOSE 8000

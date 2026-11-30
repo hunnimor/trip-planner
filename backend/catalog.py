@@ -90,20 +90,27 @@ class Catalog:
         self.groups: dict[tuple[str, Kind], list[Place]] = {}
         for place in rows:
             self.groups.setdefault((place.city, place.kind), []).append(place)
-        self.documents = {p.id: f"{p.name} {p.description} {p.alias}" for p in rows if p.kind not in {"train", "flight"}}
+        self.documents = {p.id: f"{p.name} {p.description} {p.alias} {p.guide_note}" for p in rows if p.kind not in {"train", "flight"}}
         self.term_counts = {key: Counter(tokens(doc)) for key, doc in self.documents.items()}
         self.vector_counts = {key: grams(doc) for key, doc in self.documents.items()}
         self.frequency = Counter(word for counts in self.term_counts.values() for word in counts)
         self.avg_length = sum(sum(counts.values()) for counts in self.term_counts.values()) / max(1, len(self.documents))
 
     @classmethod
-    def load(cls, path: Path, *additional_catalogs: Path):
+    def load(cls, path: Path, *additional_catalogs: Path, guide_path: Path | None = None):
         rows = []
         region_sources = {}
+        guide = json.loads(guide_path.read_text()) if guide_path and guide_path.exists() else {}
+        entries = guide.get("places", {})
         for file in (path, *additional_catalogs):
             raw = json.loads(file.read_text())
             region = raw.get("region", "CN")
-            rows.extend(Place.model_validate({"region": region, **row}) for row in raw["records"])
+            for row in raw["records"]:
+                place = Place.model_validate({"region": region, **row})
+                note = entries.get(f"{place.city}/{place.name}") if place.kind == "attraction" else None
+                if note:
+                    place = place.model_copy(update={"guide_note": note, "guide_source": guide["source"]})
+                rows.append(place)
             region_sources[region] = {"source": raw["source"], "version": raw["version"],
                                       "illustrative": raw.get("illustrative", False)}
         primary = next(iter(region_sources.values()))
@@ -214,7 +221,8 @@ class QdrantIndex:
 
 def load_catalog(root: Path) -> Catalog:
     imported = Path(os.getenv("CATALOG_PATH", str(root / "data/catalog.json")))
-    catalog = Catalog.load(imported if imported.exists() else root / "data/demo.json", root / "data/russia_demo.json")
+    catalog = Catalog.load(imported if imported.exists() else root / "data/demo.json", root / "data/russia_demo.json",
+                           guide_path=root / "data/guide_notes.json")
     model = os.getenv("EMBEDDING_MODEL")
     if model:
         catalog.enable_semantic(model, os.getenv("QDRANT_URL", ""))

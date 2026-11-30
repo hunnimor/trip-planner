@@ -209,11 +209,19 @@ byId("history").addEventListener("click", async () => {
   }
 });
 
-function visitRow(when, title, detail = "") {
+function visitRow(when, title, detail = "", note = "", source = "") {
   const row = node("div", "", "line-item");
   const description = node("div");
   description.append(node("strong", title));
   if (detail) description.append(node("small", detail));
+  if (note) description.append(node("p", note, "stop-note"));
+  if (source.startsWith("https://en.wikivoyage.org/wiki/")) {
+    const link = node("a", "Wikivoyage ↗", "guide-link");
+    link.href = source;
+    link.target = "_blank";
+    link.rel = "noopener";
+    description.append(link);
+  }
   row.append(node("time", when), description);
   return row;
 }
@@ -224,12 +232,44 @@ function detailsBlock(label, content) {
   return view;
 }
 
+const categories = {
+  "natural scenery": "Природное место", park: "Парк", "historical site": "Историческое место",
+  "museum/memorial hall": "Музей", "cultural landscape": "Культурный ландшафт",
+  "art museum": "Художественный музей", "family room": "Семейный номер",
+};
+
+function planOverview(data, index, price) {
+  const plan = data.plans[index];
+  const explanation = plan.explanation;
+  const overview = node("section", "", "plan-overview");
+  overview.append(node("h3", "Почему этот вариант"));
+  const summary = [];
+  if (explanation) {
+    summary.push("Запланировано посещений: " + explanation.visit_count);
+    summary.push("между городами в обе стороны — " + explanation.intercity_minutes + " мин. в пути");
+    if (explanation.max_distance_from_hotel_km !== null) {
+      summary.push("самая дальняя остановка — " + explanation.max_distance_from_hotel_km.toLocaleString("ru-RU") + " км от отеля по прямой");
+    }
+  }
+  if (summary.length) overview.append(node("p", summary.join(" · ")));
+  const cheapest = Math.min(...data.plans.map((option) => option.total));
+  const difference = plan.total - cheapest;
+  const remaining = data.trip.budget - plan.total;
+  overview.append(node("p", [
+    difference ? "На " + price(difference) + " дороже самого дешёвого варианта" : "Самая низкая смета среди показанных вариантов",
+    Number.isFinite(remaining) && remaining >= 0 ? "остаток бюджета по смете — " + price(remaining) : "",
+  ].filter(Boolean).join(" · ")));
+  if (index === 0 && data.assessment) overview.append(node("p", data.assessment, "assessment"));
+  return overview;
+}
+
 function render(data, index = 0, scroll = true) {
   currentPlan = data;
   const plan = data.plans[index];
   const price = (value) => money(value, data.trip.currency);
   const title = node("h2", city(data.trip.origin) + " → " + city(data.trip.destination));
   const meta = node("p", [data.trip.days + " дня", data.trip.guests + " чел.", data.trip.start_date, data.source].filter(Boolean).join(" · "), "muted");
+  const overview = planOverview(data, index, price);
   const tabs = node("div", "", "tabs");
   data.plans.forEach((item, i) => {
     const tab = button("Вариант " + (i + 1) + " · " + price(item.total), () => render(data, i, false));
@@ -244,15 +284,29 @@ function render(data, index = 0, scroll = true) {
     visitRow(time(plan.outbound.departure) + "–" + time(plan.outbound.arrival), "Туда · " + plan.outbound.name, plan.outbound.description),
     visitRow(time(plan.inbound.departure) + "–" + time(plan.inbound.arrival), "Обратно · " + plan.inbound.name, plan.inbound.description));
   primary.append(transport);
-  for (const day of plan.days) {
+  for (const [dayIndex, day] of plan.days.entries()) {
     const card = node("article", "", "timeline");
     card.append(node("h3", "День " + day.number));
-    for (const visit of day.visits) card.append(visitRow(time(visit.starts) + "–" + time(visit.ends), visit.place.name, visit.place.description));
+    const logistics = plan.explanation?.days[dayIndex];
+    if (logistics?.transfer_minutes) {
+      card.append(node("p", "На перемещения от отеля и обратно заложено около " + logistics.transfer_minutes + " мин.", "day-note"));
+    }
+    for (const [stop, visit] of day.visits.entries()) {
+      const transfer = logistics?.transfers[stop];
+      const { name, description, guide_note = "", guide_source = "" } = visit.place;
+      const category = categories[description.toLowerCase()] ?? description;
+      const transferText = transfer ? (stop === 0 ? "От отеля" : "От предыдущего места")
+        + (transfer.distance_km === null ? " · заложено " : " · около ") + transfer.minutes + " мин." : "";
+      const admission = visit.place.price > 0 ? price(visit.place.price) + " за человека по каталогу" : "Вход по каталогу бесплатный";
+      card.append(visitRow(time(visit.starts) + "–" + time(visit.ends), name,
+        [category, transferText, admission].filter(Boolean).join(" · "), guide_note, guide_source));
+    }
     if (!day.visits.length) card.append(node("small", "День оставлен без запланированных посещений."));
     primary.append(card);
   }
   const lodging = node("article", "", "option-card");
-  lodging.append(node("h3", "Отель"), node("strong", plan.hotel.name), node("small", plan.rooms + " ном. · " + price(plan.hotel.price) + " за ночь · " + plan.hotel.description));
+  lodging.append(node("h3", "Отель"), node("strong", plan.hotel.name),
+    node("small", [plan.rooms + " ном. × " + (data.trip.days - 1) + " ночи", price(plan.hotel.price) + " за номер в ночь", categories[plan.hotel.description.toLowerCase()] ?? plan.hotel.description].filter(Boolean).join(" · ")));
   const cost = node("article", "", "cost-card");
   cost.append(node("h3", "Смета на всех"));
   for (const [label, value] of [["Дорога", plan.transport_cost], ["Отель", plan.hotel_cost], ["Посещения", plan.visits_cost], ["Всего", plan.total]]) {
@@ -263,11 +317,11 @@ function render(data, index = 0, scroll = true) {
   cost.append(node("p", data.illustrative
     ? "Учебный сценарий. Смета рассчитана по примерным ценам и расписанию."
     : "Оценка по снимку каталога. Проверьте тарифы и доступность перед покупкой.", "muted"));
+  cost.append(node("p", "Питание и городской транспорт оплачиваются отдельно.", "muted"));
   aside.append(lodging, cost);
   const log = node("ul");
   for (const entry of data.reasoning_log) log.append(node("li", entry.agent + " — " + entry.summary));
   aside.append(detailsBlock("Как проверяли маршрут", log));
-  if (data.assessment) aside.append(node("p", data.assessment, "muted"));
   const feedback = node("div", "", "review-row");
   if (data.status === "review") aside.append(node("p", "Маршрут ждёт вашей проверки.", "muted"));
   for (const [label, status] of [["Подтвердить план", "confirmed"], ["Отклонить план", "rejected"]]) {
@@ -285,9 +339,9 @@ function render(data, index = 0, scroll = true) {
   }
   aside.append(feedback);
   grid.append(primary, aside);
-  if (scroll) show(title, meta, tabs, grid);
+  if (scroll) show(title, meta, tabs, overview, grid);
   else {
-    result.replaceChildren(title, meta, tabs, grid);
+    result.replaceChildren(title, meta, tabs, overview, grid);
     tabs.children[index]?.focus({ preventScroll: true });
   }
 }
