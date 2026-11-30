@@ -158,3 +158,24 @@ def test_public_inventory_has_regions_and_no_cross_catalog_routes(client):
     assert response["status"] == "clarify"
     assert response["questions"][0]["field"] == "destination"
     assert client.post("/api/v1/trips", json=REQUEST).json()["trip"]["currency"] == "CNY"
+
+
+def test_model_interest_list_is_accepted_when_form_already_sets_route(client, monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "fake-test-token")
+
+    async def model_response(self, model, request_id, agent, system, payload):
+        if agent == "Запрос":
+            return {"interests": ["история", " прогулка у воды ", None], "transport": None}
+        return {"score": 9, "suggestions": [], "summary": "Подходит."}
+
+    monkeypatch.setattr(LLM, "json", model_response)
+    response = client.post("/api/v1/trips", json={
+        **REQUEST, "origin": "Moscow", "destination": "Kazan", "budget": 30000,
+        "model": "deepseek:deepseek-flash",
+    })
+    assert response.status_code == 200
+    trip = response.json()
+    assert trip["status"] == "ready"
+    assert trip["trip"]["interests"] == "история, прогулка у воды"
+    assert trip["trip"]["transport"] == "any"
+    assert trip["critic_score"] == 9
