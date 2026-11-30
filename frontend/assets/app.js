@@ -238,6 +238,14 @@ const categories = {
   "art museum": "Художественный музей", "family room": "Семейный номер",
 };
 
+function variantTitle(plan, index) {
+  if (!plan.benefits) return "Вариант " + (index + 1);
+  if (!index) return "Рекомендованный";
+  if (plan.benefits.length === 2) return "Дешевле и быстрее по городу";
+  if (plan.benefits.includes("lower_cost")) return "Экономнее";
+  return plan.benefits.includes("less_city_travel") ? "Быстрее по городу" : "Другой отель";
+}
+
 function planOverview(data, index, price) {
   const plan = data.plans[index];
   const explanation = plan.explanation;
@@ -247,18 +255,29 @@ function planOverview(data, index, price) {
   if (explanation) {
     summary.push("Запланировано посещений: " + explanation.visit_count);
     summary.push("между городами в обе стороны — " + explanation.intercity_minutes + " мин. в пути");
+    if (Number.isFinite(explanation.city_transfer_minutes)) {
+      summary.push("переезды по городу — около " + explanation.city_transfer_minutes + " мин.");
+    }
     if (explanation.max_distance_from_hotel_km !== null) {
       summary.push("самая дальняя остановка — " + explanation.max_distance_from_hotel_km.toLocaleString("ru-RU") + " км от отеля по прямой");
     }
   }
   if (summary.length) overview.append(node("p", summary.join(" · ")));
-  const cheapest = Math.min(...data.plans.map((option) => option.total));
-  const difference = plan.total - cheapest;
+  const recommended = data.plans[0];
+  const difference = plan.total - recommended.total;
+  const cityDifference = explanation?.city_transfer_minutes - recommended.explanation?.city_transfer_minutes;
+  const railAirDifference = explanation?.intercity_minutes - recommended.explanation?.intercity_minutes;
   const remaining = data.trip.budget - plan.total;
-  overview.append(node("p", [
-    difference ? "На " + price(difference) + " дороже самого дешёвого варианта" : "Самая низкая смета среди показанных вариантов",
-    Number.isFinite(remaining) && remaining >= 0 ? "остаток бюджета по смете — " + price(remaining) : "",
-  ].filter(Boolean).join(" · ")));
+  if (index && plan.benefits) {
+    const changes = [];
+    if (difference) changes.push((difference < 0 ? "На " + price(-difference) + " дешевле" : "На " + price(difference) + " дороже") + " рекомендованного");
+    if (cityDifference) changes.push("примерно на " + Math.abs(cityDifference) + " мин. " + (cityDifference < 0 ? "меньше" : "больше") + " в городских переездах");
+    if (railAirDifference) changes.push("на " + Math.abs(railAirDifference) + " мин. " + (railAirDifference < 0 ? "меньше" : "больше") + " между городами");
+    if (changes.length) overview.append(node("p", changes.join(" · ")));
+  }
+  if (Number.isFinite(remaining) && remaining >= 0) {
+    overview.append(node("p", "Остаток бюджета по смете — " + price(remaining)));
+  }
   if (index === 0 && data.assessment) overview.append(node("p", data.assessment, "assessment"));
   return overview;
 }
@@ -272,7 +291,7 @@ function render(data, index = 0, scroll = true) {
   const overview = planOverview(data, index, price);
   const tabs = node("div", "", "tabs");
   data.plans.forEach((item, i) => {
-    const tab = button("Вариант " + (i + 1) + " · " + price(item.total), () => render(data, i, false));
+    const tab = button(variantTitle(item, i) + " · " + price(item.total), () => render(data, i, false));
     tab.setAttribute("aria-selected", String(i === index));
     tabs.append(tab);
   });
@@ -339,6 +358,7 @@ function render(data, index = 0, scroll = true) {
   }
   aside.append(feedback);
   grid.append(primary, aside);
+  tabs.hidden = data.plans.length === 1;
   if (scroll) show(title, meta, tabs, overview, grid);
   else {
     result.replaceChildren(title, meta, tabs, overview, grid);

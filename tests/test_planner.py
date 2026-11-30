@@ -185,7 +185,7 @@ def test_city_schedule_excludes_far_stop_and_reserves_both_transfers():
     from datetime import time
 
     from backend.models import Place
-    from backend.planner import explain_plan
+    from backend.planner import compare_variants, explain_plan
     from backend.solver import make_plans
 
     trip = Trip(origin="Shanghai", destination="Hangzhou", days=2, guests=2, budget=1000)
@@ -204,3 +204,14 @@ def test_city_schedule_excludes_far_stop_and_reserves_both_transfers():
     assert [visit.place.id for day in plan.days for visit in day.visits] == ["nearby"]
     assert plan.days[0].visits[0].starts == time(10, 20)
     assert explain_plan(plan)["days"][0]["transfer_minutes"] == 40
+
+    balanced = hotel.model_copy(update={"id": "balanced", "lat": 30.20, "price": 80})
+    cheaper = hotel.model_copy(update={"id": "cheaper", "lat": 30.18, "price": 60})
+    options = make_plans(trip, [outbound], [inbound], [balanced, cheaper, hotel], [nearby])
+    selected = next(index for index, option in enumerate(options) if option.hotel.id == balanced.id)
+    primary, economy, compact = compare_variants(trip, options, selected)
+    assert economy["benefits"] == ["lower_cost"]
+    assert economy["total"] < primary["total"]
+    assert compact["benefits"] == ["less_city_travel"]
+    assert compact["explanation"]["city_transfer_minutes"] < primary["explanation"]["city_transfer_minutes"]
+    assert all(record["explanation"]["visit_count"] == 1 for record in (primary, economy, compact))

@@ -120,6 +120,7 @@ def explain_plan(plan):
                          "transfer_minutes": sum(leg["minutes"] for leg in transfers) + return_minutes})
     return {
         "days": all_days,
+        "city_transfer_minutes": sum(day["transfer_minutes"] for day in all_days),
         "max_distance_from_hotel_km": max(all_distances, default=None),
         "visit_count": sum(len(day.visits) for day in plan.days),
         "intercity_minutes": sum(minute(ride.arrival) - minute(ride.departure) for ride in (plan.outbound, plan.inbound)),
@@ -258,7 +259,53 @@ def candidates(catalog, trip, mode):
         variants.setdefault(signature, plan)
         if len(variants) >= 5:
             break
-    return list(variants.values()), [p.id for p in hotels[:10] + attractions[:10]]
+    shortlist = list(variants.values())
+    if options:
+        coverage = max(program_coverage(plan) for plan in options)
+        full_programs = [(plan, explain_plan(plan)["city_transfer_minutes"])
+                         for plan in options if program_coverage(plan) == coverage]
+        cheapest = min(full_programs, key=lambda item: (item[0].total, item[1]))
+        compact = min(full_programs, key=lambda item: (item[1], item[0].total))
+        for best, _ in (cheapest, compact):
+            if best not in shortlist:
+                shortlist.append(best)
+    return shortlist, [p.id for p in hotels[:10] + attractions[:10]]
+
+
+def program_coverage(plan):
+    return sum(len(day.visits) for day in plan.days), sum(bool(day.visits) for day in plan.days)
+
+
+def compare_variants(trip, options, selected):
+    primary = options[selected]
+    primary_explanation = explain_plan(primary)
+    compared = [(primary, primary_explanation, [])]
+    visit_count, active_days = program_coverage(primary)
+    alternatives = []
+    for index, plan in enumerate(options):
+        visits, days = program_coverage(plan)
+        if index != selected and visits >= visit_count and days >= active_days and not validate(trip, plan):
+            alternatives.append((plan, explain_plan(plan)))
+    if alternatives:
+        cheapest = min(alternatives, key=lambda entry: (entry[0].total, entry[1]["city_transfer_minutes"]))
+        compact = min(alternatives, key=lambda entry: (entry[1]["city_transfer_minutes"], entry[0].total))
+        for entry, benefit in ((cheapest, "lower_cost"), (compact, "less_city_travel")):
+            plan, explanation = entry
+            if benefit == "lower_cost" and plan.total >= primary.total:
+                continue
+            if benefit == "less_city_travel" and explanation["city_transfer_minutes"] >= primary_explanation["city_transfer_minutes"]:
+                continue
+            existing = next((item for item in compared if item[0] == plan), None)
+            if existing:
+                existing[2].append(benefit)
+            else:
+                compared.append((plan, explanation, [benefit]))
+        if len(compared) == 1:
+            other_hotel = next((item for item in alternatives if item[0].hotel.name != primary.hotel.name), None)
+            if other_hotel:
+                compared.append((*other_hotel, ["other_hotel"]))
+    return [dict(plan.model_dump(mode="json"), explanation=explanation, benefits=benefits)
+            for plan, explanation, benefits in compared]
 
 
 async def plan_trip(request: TripRequest, model: Model, catalog: Catalog, llm: LLM, store: Store, session: str, request_id: str):
@@ -286,7 +333,6 @@ async def plan_trip(request: TripRequest, model: Model, catalog: Catalog, llm: L
     else:
         await Validator(state).process()
     chosen = state["selected"]
-    ordered = [options[chosen]] + [p for i, p in enumerate(options) if i != chosen]
     region = catalog.city_regions[trip.destination]
     source = catalog.region_sources[region]
     response = {
@@ -294,7 +340,7 @@ async def plan_trip(request: TripRequest, model: Model, catalog: Catalog, llm: L
         "id": request_id, "model": model.id, "mode": request.mode, "region": region,
         "source": source["source"], "source_version": source["version"], "illustrative": source["illustrative"],
         "trip": trip.model_dump(mode="json"),
-        "plans": [dict(x.model_dump(mode="json"), explanation=explain_plan(x)) for x in ordered[:3]],
+        "plans": compare_variants(trip, options, chosen),
         "retrieved": [] if request.mode == "baseline" else retrieved, "reasoning_log": state["log"],
         "critic_score": state["review"].score if state["review"] else None,
         "assessment": state["review"].summary if state["review"] else "",
