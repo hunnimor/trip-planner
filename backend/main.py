@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import os
 from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
@@ -11,6 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .catalog import DESTINATION_NAMES, REGIONS, load_catalog
+from .city import CITY_NAMES, CityCatalog, CityRequest, city_plan
+from .city_routing import CityRouting
 from .llm import LLM, ProviderError, models
 from .models import TripRequest
 from .planner import plan_trip
@@ -23,9 +26,15 @@ load_dotenv(ROOT / ".env")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.catalog = load_catalog(ROOT)
+    app.state.city_catalog = CityCatalog.load(Path(os.getenv("TRIPTAILOR_CATALOG", ROOT / "data/triptailor/catalog.json")))
+    if app.state.city_catalog and (encoder := os.getenv("TRIPAI_EMBEDDING_MODEL")):
+        app.state.city_catalog.enable_semantic(encoder, os.getenv("QDRANT_URL", ""))
     app.state.store = Store(ROOT / "data/local/travel.sqlite3")
+    app.state.city_store = Store(ROOT / "data/local/tripai.sqlite3")
     async with httpx.AsyncClient(timeout=httpx.Timeout(65, connect=10), follow_redirects=False) as client:
         app.state.llm = LLM(client, app.state.store)
+        app.state.city_llm = LLM(client, app.state.city_store)
+        app.state.city_routing = CityRouting(client, os.getenv("TRIPAI_OSRM_URL", "https://routing.openstreetmap.de/routed-foot"))
         yield
 
 
@@ -54,14 +63,81 @@ def store(request: Request) -> Store:
 
 @app.get("/", response_class=FileResponse, include_in_schema=False)
 def home():
+    return ROOT / "frontend/city.html"
+
+
+@app.get("/classic", response_class=FileResponse, include_in_schema=False)
+def classic_home():
     return ROOT / "frontend/index.html"
 
 
 @app.get("/health")
 def health(request: Request):
     catalog = request.app.state.catalog
+    city = request.app.state.city_catalog
     return {"status": "ok", "catalog": catalog.source, "records": len(catalog.rows),
-            "regions": sorted(catalog.region_sources), "vector_backend": catalog.vector_backend}
+            "regions": sorted(catalog.region_sources), "vector_backend": catalog.vector_backend,
+            "city_catalog": len(city.index.rows) if city else 0}
+
+
+@app.get("/api/v1/city/settings")
+def city_settings(request: Request):
+    available = settings(request)
+    catalog = request.app.state.city_catalog
+    return {"models": available["models"], "default_model": available["default_model"],
+            "cities": [{"id": key, "name": label} for key, label in CITY_NAMES.items()],
+            "records": len(catalog.index.rows) if catalog else 0,
+            "vector_backend": catalog.index.vector_backend if catalog else None}
+
+
+@app.get("/api/v1/city/plans")
+def city_history(request: Request):
+    return request.app.state.city_store.list_plans(request.state.session)
+
+
+@app.post("/api/v1/city/plans")
+async def create_city_plan(request: Request, payload: CityRequest):
+    if request.app.state.city_catalog is None:
+        raise HTTPException(503, "Каталог TripTailor ещё не импортирован.")
+    choices = models()
+    model = choices.get(payload.model or city_settings(request)["default_model"])
+    if not model or not model.available:
+        raise HTTPException(422, "Выберите доступную модель в настройках.")
+    result = await city_plan(payload, model, request.app.state.city_catalog, request.app.state.city_llm,
+                             request.app.state.city_routing)
+    if result.get("id"):
+        request.app.state.city_store.save(result["id"], request.state.session, result)
+    return result
+
+
+class RemoveStop(BaseModel):
+    place_id: str = Field(min_length=1, max_length=250)
+
+
+@app.post("/api/v1/city/plans/{plan_id}/revise")
+async def revise_city_plan(request: Request, plan_id: UUID, edit: RemoveStop):
+    plan = request.app.state.city_store.plan(str(plan_id), request.state.session)
+    if plan is None:
+        raise HTTPException(404, "Маршрут не найден.")
+    if not any(visit["place"]["id"] == edit.place_id for day in plan["days"] for visit in day["visits"]):
+        raise HTTPException(422, "В этом маршруте нет такой остановки.")
+    excluded = list(dict.fromkeys([*plan["request"]["excluded"], edit.place_id]))
+    if len(excluded) > 60:
+        raise HTTPException(422, "Начните новый маршрут для дальнейших исключений.")
+    payload = CityRequest.model_validate({
+        **plan["request"], "excluded": excluded, "model": plan["model"],
+        "start_after": plan["start_after"], "max_walk": plan["max_walk"],
+    })
+    return await create_city_plan(request, payload)
+
+
+@app.get("/api/v1/city/plans/{plan_id}/log")
+def city_log(request: Request, plan_id: UUID):
+    repository = request.app.state.city_store
+    plan = repository.plan(str(plan_id), request.state.session)
+    if plan is None:
+        raise HTTPException(404, "Маршрут не найден.")
+    return {"steps": plan["reasoning_log"], "llm_calls": repository.calls(str(plan_id))}
 
 
 @app.get("/api/v1/settings")

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#163d34">
+  <title>TripAI — маршруты по городу</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/city.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="/assets/city.js"></script>
+</head>
+<body class="city-page">
+  <header class="site-header wrap">
+    <a class="brand" href="/" aria-label="TripAI, главная"><span class="brand-mark">↗</span> TripAI</a>
+    <nav aria-label="Навигация">
+      <a class="nav-link active" href="#city-form">Планировщик</a>
+      <button class="nav-link" id="city-history" type="button">Мои маршруты</button>
+    </nav>
+    <button type="button" id="city-settings-open" class="settings">Настройки</button>
+  </header>
+
+  <main class="wrap">
+    <section class="hero city-hero">
+      <div class="hero-copy">
+        <h1>Город<br>в твоём ритме</h1>
+        <p class="hero-text">Места по интересам, расписание по часам и пеший маршрут на карте.</p>
+      </div>
+    </section>
+
+    <section class="planner city-planner" aria-label="Параметры прогулки">
+      <form id="city-form">
+        <div class="city-fields">
+          <label class="field"><span>Город</span><select name="city" required></select></label>
+          <label class="field"><span>На сколько</span><select name="days"><option value="2">2 дня</option><option value="3">3 дня</option></select></label>
+          <label class="field"><span>Человек</span><input name="guests" type="number" min="1" max="6" value="1" required></label>
+          <label class="field"><span>Бюджет на всех, ¥</span><input name="budget" type="number" min="0" max="1000000" value="500" required></label>
+          <label class="field"><span>Начать с</span><input name="start_after" type="time" value="10:00" max="23:00" required></label>
+          <label class="field"><span>Ходьба, мин. в день</span><input name="max_walk" type="number" min="15" max="360" value="120" required></label>
+        </div>
+        <fieldset class="city-interests">
+          <legend>Интересы</legend>
+          <label><input type="checkbox" name="interests" value="Архитектура" checked><span>Архитектура</span></label>
+          <label><input type="checkbox" name="interests" value="Музеи"><span>Музеи</span></label>
+          <label><input type="checkbox" name="interests" value="Природа" checked><span>Природа</span></label>
+          <label><input type="checkbox" name="interests" value="Гастрономия"><span>Гастрономия</span></label>
+          <label><input type="checkbox" name="interests" value="Шопинг"><span>Шопинг</span></label>
+          <label><input type="checkbox" name="interests" value="Ночная жизнь"><span>Ночная жизнь</span></label>
+        </fieldset>
+        <div class="prompt-row">
+          <label class="prompt-field"><span>Дополнительные пожелания</span><textarea name="prompt" rows="2" maxlength="1500" placeholder="Не хочу вставать раньше 10 утра, люблю сады и прогулки у воды."></textarea></label>
+          <button class="primary" id="city-submit" type="submit" disabled>Собрать маршрут ↗</button>
+        </div>
+        <p id="city-data" class="data-note" role="status">Загружаем каталог TripTailor…</p>
+      </form>
+    </section>
+
+    <section id="city-result" class="dynamic city-result" aria-live="polite" hidden></section>
+  </main>
+  <footer class="wrap site-footer"><span>TripAI</span><a href="/docs">Документация API ↗</a></footer>
+  <dialog id="city-settings">
+    <header class="dialog-heading"><h2>Настройки</h2><button type="button" class="icon-button" id="city-settings-close" aria-label="Закрыть настройки">×</button></header>
+    <form id="city-settings-form">
+      <label class="dialog-field">Модель<select id="city-model" name="model"></select></label>
+      <label class="dialog-field">Режим работы<select id="city-mode" name="mode">
+        <option value="+agents">Гибридный поиск и агенты</option><option value="baseline">Базовый подбор</option>
+        <option value="+dict">Со справочником</option><option value="+rag">Гибридный поиск</option><option value="+ensemble">Ансамбль методов и агенты</option>
+      </select></label>
+      <button type="submit" class="primary">Сохранить</button>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -19,6 +19,9 @@ services:
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
       QDRANT_URL: ${QDRANT_URL:-}
       CATALOG_PATH: /catalog/catalog.json
+      TRIPTAILOR_CATALOG: /catalog/triptailor/catalog.json
+      TRIPAI_OSRM_URL: ${TRIPAI_OSRM_URL-https://routing.openstreetmap.de/routed-foot}
+      TRIPAI_EMBEDDING_MODEL: ${TRIPAI_EMBEDDING_MODEL:-}
     volumes:
       - ../data:/catalog:ro
       - app-data:/app/data/local
