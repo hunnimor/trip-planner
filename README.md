@@ -1,42 +1,32 @@
-# Маршрут
+# TripAI
 
-Мультиагентный AI-помощник для планирования поездок и подбора отелей. Пользователь описывает поездку, а приложение уточняет параметры и предлагает варианты с транспортом туда и обратно, жильём, программой по дням и общей сметой.
+Пешие маршруты на два или три дня по Шанхаю, Нанкину, Сучжоу и Ханчжоу. Планировщик подбирает места по интересам, считает бюджет на группу и проверяет часы работы и время переходов. На карте можно открыть любой день. Кнопка «Убрать» пересобирает маршрут с исключённой остановкой, а предыдущая версия доступна в истории.
 
 ## Запуск
 
+Скачайте [архив TripTailor](https://github.com/swxkfm/TripTailor/blob/main/data.7z). Импортёр принимает архив или каталог с распакованными файлами. Для прямого чтения `data.7z` нужен `bsdtar`.
+
 ```sh
 poetry install
-poetry run uvicorn backend.main:app --host 127.0.0.1 --port 8000
+poetry run python -m scripts.import_triptailor ~/Downloads/data.7z
+poetry run uvicorn backend.main:app --host 127.0.0.1 --port 8028
 ```
 
-Интерфейс открывается на `http://127.0.0.1:8000`. Swagger доступен по `/docs`. Для запуска с демонстрационным каталогом достаточно `docker compose -f infrastructure/docker-compose.yml up --build`.
+Откройте [TripAI](http://127.0.0.1:8028/). Документация API доступна на `/docs`. Для Docker выполните импорт на хосте и запустите `docker compose -f infrastructure/docker-compose.yml up --build`. Compose публикует порт 8000.
 
-## Модели
+## Данные, модели и карта
 
-Скопируйте `.env.example` в `.env` и задайте `DEEPSEEK_API_KEY`. DeepSeek использует OpenAI-совместимый Chat Completions API. Активная модель и режим меняются в меню **Настройки** и запоминаются в браузере. Серверный ключ хранится в локальном `.env`.
+TripTailor даёт карточки мест, справочные цены, часы работы и примеры поездок. Импортированный каталог и контрольные сценарии хранятся локально в `data/triptailor/`. Карта использует OpenStreetMap. По умолчанию пешеходный OSRM строит матрицу времени и линии остановок. Свою установку можно указать через `TRIPAI_OSRM_URL`. При недоступности маршрутизации приложение рассчитывает оценку по координатам и рисует пунктир между точками. У ресторанов в исходных карточках отсутствуют часы работы, поэтому приложение обозначает их как требующие уточнения.
 
-Для ещё одного OpenAI-совместимого сервиса задайте `OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_API_KEY` и список `OPENAI_COMPAT_MODELS` через запятую. Адаптер Ollama использует `OLLAMA_BASE_URL` и `OLLAMA_MODELS`. Для Transformers установите `poetry install -E huggingface` и укажите `HF_MODELS`. Режим **Проверка маршрута** работает локально и использует свои правила.
+Выбор модели и режима доступен в **Настройках**. Скопируйте `.env.example` в `.env` и заполните настройки нужного серверного провайдера. Доступны локальные правила, DeepSeek, другие OpenAI-совместимые API, Ollama и Hugging Face Transformers. Для Transformers установите `poetry install -E huggingface`.
 
-## Каталог и RAG
-
-В планировщике можно выбрать **Россию** или **Китай**. Российский учебный каталог доступен сразу после запуска и включает маршруты Москва ↔ Казань и Москва ↔ Санкт-Петербург со сметой в рублях. Китайские маршруты рассчитываются в юанях. В учебном каталоге цены, расписания и отели иллюстративны. Подробнее см. [описание регионов и данных](docs/regions.md).
-
-Скачайте английский ZIP из каталога ChinaTravel-Sandbox и импортируйте его. Параметр `--aliases` добавляет китайские названия из второго архива.
-
-```sh
-poetry run python -m scripts.import_catalog \
-  --archive ~/Downloads/ChinaTravel_sandbox_en.zip \
-  --aliases ~/Downloads/ChinaTravel_sandbox_zh.zip
-```
-
-Повторный импорт заменяет снимок с теми же идентификаторами. Импортированный каталог хранится в `data/catalog.json`. Данные ChinaTravel опубликованы под CC BY 4.0 авторами Jie-Jing Shao и соавторами. [Каталог](https://huggingface.co/datasets/LAMDA-NeSy/ChinaTravel-Sandbox) · [Статья](https://sh-jj.github.io/ChinaTravel/)
-
-По умолчанию локальный поиск объединяет лексический BM25 и косинусное сходство символьных векторов. Для семантического поиска установите `poetry install -E semantic` и задайте `EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. Чтобы хранить эмбеддинги в Qdrant, задайте `QDRANT_URL` и запустите Qdrant. В Compose за это отвечает профиль `semantic`; сборке потребуется `POETRY_EXTRAS=semantic`, контейнеру приложения — `QDRANT_URL=http://qdrant:6333`.
+Гибридный поиск объединяет BM25 и символьные векторы. Для семантических эмбеддингов установите `poetry install -E semantic` и задайте `TRIPAI_EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. При использовании Qdrant укажите `QDRANT_URL`. Для соответствующего профиля Compose задайте `POETRY_EXTRAS=semantic` и `QDRANT_URL=http://qdrant:6333`.
 
 ## Проверка
 
 ```sh
 poetry run pytest
+poetry run python -m scripts.evaluate_city --sizes 20 50 100
 ```
 
-Архитектура и текущие решения описаны в [docs/architecture.md](docs/architecture.md). Ход работ — в [docs/week-1.md](docs/week-1.md). Состояние требований — в [docs/requirements.md](docs/requirements.md).
+Прогон сравнивает пять режимов на одних и тех же тестовых запросах. Для выбора модели используйте `--models`, для семантического поиска — `--embedding-model`. Результаты по умолчанию сохраняются в `data/local/city-eval.json`. Методика и результаты первого прогона описаны в [журнале TripAI](docs/city-mvp.md). Архив прежнего интерфейса с междугородними маршрутами доступен по `/classic`.
