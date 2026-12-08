@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .catalog import DESTINATION_NAMES, REGIONS, load_catalog
-from .city import CITY_NAMES, CityCatalog, CityRequest, city_plan
+from .city import CITY_NAMES, CityCatalog, CityRequest, city_plan, replace_city_stop
 from .city_routing import CityRouting
 from .llm import LLM, ProviderError, models
 from .models import TripRequest
@@ -110,13 +110,15 @@ async def create_city_plan(request: Request, payload: CityRequest):
     return result
 
 
-class RemoveStop(BaseModel):
+class EditStop(BaseModel):
     place_id: str = Field(min_length=1, max_length=250)
+    action: Literal["remove", "replace"] = "remove"
 
 
 @app.post("/api/v1/city/plans/{plan_id}/revise")
-async def revise_city_plan(request: Request, plan_id: UUID, edit: RemoveStop):
-    plan = request.app.state.city_store.plan(str(plan_id), request.state.session)
+async def revise_city_plan(request: Request, plan_id: UUID, edit: EditStop):
+    repository = request.app.state.city_store
+    plan = repository.plan(str(plan_id), request.state.session)
     if plan is None:
         raise HTTPException(404, "Маршрут не найден.")
     if not any(visit["place"]["id"] == edit.place_id for day in plan["days"] for visit in day["visits"]):
@@ -124,6 +126,14 @@ async def revise_city_plan(request: Request, plan_id: UUID, edit: RemoveStop):
     excluded = list(dict.fromkeys([*plan["request"]["excluded"], edit.place_id]))
     if len(excluded) > 60:
         raise HTTPException(422, "Начните новый маршрут для дальнейших исключений.")
+    if edit.action == "replace":
+        catalog = request.app.state.city_catalog
+        if catalog is None:
+            raise HTTPException(503, "Каталог TripTailor ещё не импортирован.")
+        result = await replace_city_stop(plan, edit.place_id, catalog, request.app.state.city_routing)
+        if result.get("id"):
+            repository.save(result["id"], request.state.session, result)
+        return result
     payload = CityRequest.model_validate({
         **plan["request"], "excluded": excluded, "model": plan["model"],
         "start_after": plan["start_after"], "max_walk": plan["max_walk"],

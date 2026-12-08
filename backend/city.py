@@ -313,3 +313,81 @@ async def city_plan(request, model, catalog, llm, routing, live=True, geometry=T
         "assessment": state["assessment"], "errors": state["errors"], "reasoning_log": state["log"],
         "retrieved": [place.id for place in places], "examples": examples,
     }
+
+
+async def replace_city_stop(plan, place_id, catalog, routing):
+    started = datetime.now(timezone.utc)
+    request = CityRequest.model_validate(plan["request"])
+    day = next(day for day in plan["days"] if any(v["place"]["id"] == place_id for v in day["visits"]))
+    visits = day["visits"]
+    position = next(i for i, visit in enumerate(visits) if visit["place"]["id"] == place_id)
+    original = visits[position]
+    kind = original["place"]["kind"]
+    booked = {visit["place"]["id"] for day in plan["days"] for visit in day["visits"]}
+    excluded = booked | set(request.excluded)
+    query = " ".join([*(CITY_TAGS.get(tag, tag) for tag in request.interests), request.prompt,
+                      original["place"]["description"]])
+    budget = request.budget - plan["total"] + original["cost"]
+    ranked = await asyncio.to_thread(catalog.index.search, request.city, kind, query, request.mode,
+                                     len(catalog.index.matching(request.city, kind)))
+    options = [place for place in ranked if place.id not in excluded and place.price * request.guests <= budget][:24]
+
+    previous = visits[position - 1] if position else None
+    following = visits[position + 1] if position + 1 < len(visits) else None
+    neighbors = [CityPlace.model_validate(visit["place"]) for visit in (previous, following) if visit]
+    no_replacement = {"status": "unsatisfied", "message": "В каталоге нет замены, которая помещается в это расписание и бюджет. Маршрут сохранён."}
+    if not options:
+        return no_replacement
+    matrix, source = await routing.matrix(options + neighbors, (day.get("routing") or plan["routing"]) != "estimate")
+    fixed_walk = day["walk_minutes"] - original["walk_minutes"] - (following["walk_minutes"] if following else 0)
+    feasible = []
+    for index, place in enumerate(options):
+        incoming = matrix[len(options)][index] if previous else 0
+        outgoing = matrix[index][-1] if following else 0
+        if incoming is None or outgoing is None or fixed_walk + incoming + outgoing > plan["max_walk"]:
+            continue
+        opened, closed, last_entry = place.opening or (690, 930, 870)
+        earliest = previous["ends"] + incoming if previous else plan["start_after"]
+        begins = max(earliest, opened)
+        ends = begins + place.duration
+        limit = following["starts"] - outgoing if following else 1320
+        if begins > last_entry or ends > min(closed, limit):
+            continue
+
+        score = index + (incoming + outgoing) * 0.33
+        feasible.append((score, index, incoming, outgoing, begins, ends))
+    if not feasible:
+        return no_replacement
+
+    _, index, incoming, outgoing, begins, ends = min(feasible)
+    place = options[index]
+    cost = place.price * request.guests
+    updated = visits.copy()
+    updated[position] = {**original, "place": place.model_dump(mode="json"), "cost": cost,
+                         "starts": begins, "ends": ends, "walk_minutes": incoming}
+    if following:
+        updated[position + 1] = {**following, "walk_minutes": outgoing}
+    original_routing = day.get("routing") or plan["routing"]
+    routing_mode = source if not fixed_walk or source == original_routing else "mixed"
+    points = [CityPlace.model_validate(visit["place"]) for visit in updated]
+    shape, shape_source = await routing.geometry(points, routing_mode)
+    whole_day = {**day, "visits": updated, "walk_minutes": fixed_walk + incoming + outgoing,
+                 "cost": day["cost"] - original["cost"] + cost,
+                 "geometry": shape, "geometry_source": shape_source, "routing": routing_mode}
+    money_delta = cost - original["cost"]
+    return {
+        **plan,
+        "id": str(uuid4()),
+        "request": {**plan["request"], "excluded": [*request.excluded, place_id]},
+        "days": [whole_day if entry["number"] == day["number"] else entry for entry in plan["days"]],
+        "total": plan["total"] + money_delta,
+        "assessment": "",
+        "revision": {"day": day["number"], "before": original["place"]["name"], "after": place.name,
+                     "cost_delta": money_delta, "walk_delta": whole_day["walk_minutes"] - day["walk_minutes"]},
+        "reasoning_log": [*plan["reasoning_log"], {
+            "agent": "Editor", "status": "success",
+            "summary": f'{original["place"]["name"]} заменено на {place.name}. Проверены часы, переходы и бюджет.',
+            "started_at": started.isoformat(), "finished_at": datetime.now(timezone.utc).isoformat(),
+            "model": "TripAI",
+        }],
+    }

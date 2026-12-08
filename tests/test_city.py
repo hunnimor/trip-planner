@@ -56,5 +56,12 @@ def test_city_itinerary_has_budget_schedule_and_session_scoped_revisions(monkeyp
         assert updated["request"]["excluded"] == [removed]
         assert updated["id"] != data["id"]
         assert removed not in {v["place"]["id"] for day in updated["days"] for v in day["visits"]}
+        last = data["days"][0]["visits"][-1]
+        replacement = client.post(path + "/revise", json={"action": "replace", "place_id": last["place"]["id"]}).json()
+        assert replacement["revision"]["before"] == last["place"]["name"]
+        assert replacement["days"][0]["visits"][:-1] == data["days"][0]["visits"][:-1]
+        assert replacement["days"][1] == data["days"][1]
+        assert replacement["days"][0]["visits"][-1]["place"]["id"] != last["place"]["id"]
+        assert replacement["total"] <= data["request"]["budget"]
         assert client.get(path + "/log").status_code == 200
-        assert len(client.get("/api/v1/city/plans").json()) == 2
+        assert len(client.get("/api/v1/city/plans").json()) == 3

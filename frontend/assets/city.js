@@ -87,10 +87,17 @@ function render(plan, selectedDay = 0, scroll = true) {
   }
   const status = node("p", "", "muted");
   status.setAttribute("role", "status");
+  if (plan.revision) {
+    const { before, after, cost_delta: cost, walk_delta: walk } = plan.revision;
+    const changes = [];
+    if (cost) changes.push((cost > 0 ? "+" : "−") + money(Math.abs(cost)));
+    if (walk) changes.push((walk > 0 ? "+" : "−") + minutes(Math.abs(walk)) + " пешком");
+    status.textContent = before + " → " + after + (changes.length ? " · " + changes.join(" · ") : " · та же смета и время ходьбы");
+  }
   const day = plan.days[selectedDay];
   const timeline = node("article", "", "timeline");
   timeline.append(node("h3", "День " + day.number), node("p", money(day.cost) + " · " + minutes(day.walk_minutes) + " пешком" +
-    (plan.routing === "estimate" ? " по оценке" : ""), "muted"));
+    ((day.routing || plan.routing) !== "osrm" ? " по оценке" : ""), "muted"));
   for (const [index, visit] of day.visits.entries()) {
     const card = node("div", "", "city-visit");
     const details = node("div");
@@ -102,13 +109,13 @@ function render(plan, selectedDay = 0, scroll = true) {
     description.append(node("summary", "О месте"), node("p", visit.place.guide_note || visit.place.description || "Описание отсутствует."));
     if (visit.place.notes) description.append(node("p", visit.place.notes, "muted"));
     details.append(description);
-    card.append(details, button("Убрать", async () => {
-      const controls = [...timeline.querySelectorAll(".remove")];
+    async function revise(action) {
+      const controls = timeline.querySelectorAll(".stop-action");
       controls.forEach((item) => { item.disabled = true; });
-      status.textContent = "Перестраиваем маршрут…";
+      status.textContent = action === "replace" ? "Ищем замену для этого времени…" : "Перестраиваем маршрут…";
       result.setAttribute("aria-busy", "true");
       try {
-        const updated = await api("plans/" + plan.id + "/revise", { place_id: visit.place.id });
+        const updated = await api("plans/" + plan.id + "/revise", { place_id: visit.place.id, action });
         if (updated.status === "unsatisfied") {
           status.textContent = updated.message;
         } else {
@@ -122,8 +129,14 @@ function render(plan, selectedDay = 0, scroll = true) {
         controls.forEach((item) => { item.disabled = false; });
         result.removeAttribute("aria-busy");
       }
-    }, "remove"));
-    card.lastChild.setAttribute("aria-label", "Убрать " + visit.place.name + " и перестроить маршрут");
+    }
+    const actions = node("div", "", "stop-actions");
+    for (const [label, action] of [["Заменить", "replace"], ["Убрать", "remove"]]) {
+      const control = button(label, () => revise(action), "stop-action");
+      control.setAttribute("aria-label", label + " " + visit.place.name);
+      actions.append(control);
+    }
+    card.append(details, actions);
     timeline.append(card);
   }
   if (!day.visits.length) timeline.append(node("p", "При заданных условиях на этот день не подобрались места.", "muted"));
