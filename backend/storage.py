@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -23,6 +24,12 @@ class Store:
                 CREATE TABLE IF NOT EXISTS evaluation (
                     id INTEGER PRIMARY KEY, session TEXT NOT NULL, payload TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS city_chat (
+                    id TEXT PRIMARY KEY, session TEXT NOT NULL, thread TEXT NOT NULL, base_plan TEXT NOT NULL,
+                    message TEXT NOT NULL, reply TEXT NOT NULL, preview TEXT, decision TEXT
+                );
+                CREATE INDEX IF NOT EXISTS city_chat_thread ON city_chat (session, thread);
+                CREATE TABLE IF NOT EXISTS city_translations (place_id TEXT PRIMARY KEY, description TEXT NOT NULL);
             """)
 
     def connect(self) -> sqlite3.Connection:
@@ -74,3 +81,49 @@ class Store:
         with self.connect() as db:
             rows = db.execute("SELECT payload FROM evaluation WHERE session=? ORDER BY id DESC LIMIT 20", (session,)).fetchall()
         return [json.loads(row[0]) for row in rows]
+
+    def add_chat(self, entry_id, session, thread, base_plan, message, reply, preview):
+        with self.connect() as db:
+            db.execute("INSERT INTO city_chat VALUES(?, ?, ?, ?, ?, ?, ?, NULL)",
+                       (entry_id, session, thread, base_plan, message, reply, json.dumps(preview) if preview else None))
+
+    def chat(self, session, thread):
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT id, base_plan, message, reply, preview, decision FROM city_chat "
+                "WHERE session=? AND thread=? ORDER BY rowid DESC LIMIT 24", (session, thread)
+            ).fetchall()
+        return [dict(id=entry, base_plan=base, message=message, reply=reply,
+                     preview=json.loads(preview) if preview else None, decision=decision)
+                for entry, base, message, reply, preview, decision in reversed(rows)]
+
+    def decide_chat(self, entry_id, session, base_plan, decision):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT preview, decision FROM city_chat WHERE id=? AND session=? AND base_plan=?",
+                             (entry_id, session, base_plan)).fetchone()
+            if row is None or not row[0] or (row[1] is not None and row[1] != decision):
+                return None
+            preview = json.loads(row[0])
+            if row[1] is None:
+                if decision == "accepted":
+                    now = datetime.now(timezone.utc).isoformat()
+                    preview["reasoning_log"].append({
+                        "agent": "Пользователь", "status": "success", "summary": "Подтвердил правку в чате.",
+                        "started_at": now, "finished_at": now, "model": "HITL",
+                    })
+                    encoded = json.dumps(preview)
+                    db.execute("INSERT INTO plans(id, session, payload) VALUES(?, ?, ?)",
+                               (preview["id"], session, encoded))
+                    db.execute("UPDATE city_chat SET preview=? WHERE id=?", (encoded, entry_id))
+                db.execute("UPDATE city_chat SET decision=? WHERE id=?", (decision, entry_id))
+            return preview if decision == "accepted" else {}
+
+    def translation(self, key):
+        with self.connect() as db:
+            row = db.execute("SELECT description FROM city_translations WHERE place_id=?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def save_translation(self, key, description):
+        with self.connect() as db:
+            db.execute("INSERT OR IGNORE INTO city_translations VALUES(?, ?)", (key, description))

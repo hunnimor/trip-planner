@@ -73,7 +73,8 @@ async def evaluate(args):
                     # This replay compares sightseeing only. Its budget comes from reference admissions.
                     prompt = re.split(r",?\s+(?:along with|as well as|and (?:enjoy|experienc|din))", case["prompt"], maxsplit=1)[0]
                     payload = CityRequest(city=case["city"], days=case["days"], budget=case["budget"], mode=mode, prompt=prompt)
-                    plan = await city_plan(payload, model, city, llm, routing, live=False, geometry=False, dining_enabled=False)
+                    plan = await city_plan(payload, model, city, llm, routing, live=False, geometry=False,
+                                           dining_enabled=False, presentation=False)
                     results.append(score(plan, case))
                 for size in args.sizes:
                     batch = results[:size]

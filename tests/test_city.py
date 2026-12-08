@@ -3,6 +3,7 @@ import json
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.llm import LLM
 from backend.storage import Store
 from scripts.import_triptailor import duration, hours
 
@@ -65,3 +66,56 @@ def test_city_itinerary_has_budget_schedule_and_session_scoped_revisions(monkeyp
         assert replacement["total"] <= data["request"]["budget"]
         assert client.get(path + "/log").status_code == 200
         assert len(client.get("/api/v1/city/plans").json()) == 3
+
+        details = client.get(path + "/place", params={"place_id": removed}).json()
+        assert "Часы работы" in details["facts"]
+        assert "art architecture" not in str(details)
+        reply = client.post(path + "/chat", json={"message": "Сколько стоит маршрут?"}).json()
+        assert "смета" in reply["reply"] and "proposal" not in reply
+        pending = client.post(path + "/chat", json={"message": "Бюджет до 360"}).json()
+        assert pending["proposal"]["budget"] == 360
+        assert pending["proposal"]["total"] <= 360
+        assert len(client.get("/api/v1/city/plans").json()) == 3
+        rejected = client.post(path + "/chat/" + pending["id"], json={"decision": "rejected"}).json()
+        assert rejected == {"decision": "rejected", "plan": None}
+        assert client.post(path + "/chat/" + pending["id"], json={"decision": "accepted"}).status_code == 409
+        pending = client.post(path + "/chat", json={"message": "Начни после 12:00"}).json()
+        assert pending["proposal"]["start_after"] == 720
+        endpoint = path + "/chat/" + pending["id"]
+        approved = client.post(endpoint, json={"decision": "accepted"}).json()["plan"]
+        assert approved["start_after"] == 720 and approved["request"]["budget"] == 480
+        assert approved["reasoning_log"][-1]["model"] == "HITL"
+        assert client.post(endpoint, json={"decision": "accepted"}).json()["plan"]["id"] == approved["id"]
+        new_history = client.get("/api/v1/city/plans/" + approved["id"] + "/chat").json()
+        assert [entry["decision"] for entry in new_history] == [None, "rejected", "accepted"]
+        assert len(client.get("/api/v1/city/plans").json()) == 4
+        active_ids = {v["place"]["id"] for day in data["days"] for v in day["visits"]}
+        unused = next(row["name"] for row in raw["records"] if row["id"] not in active_ids)
+        named = client.post(path + "/chat", json={"message": f'Замени {last["place"]["name"]} на {unused}'}).json()
+        assert named["proposal"]["days"][0]["places"][-1]["name"] == unused
+
+        monkeypatch.setenv("DEEPSEEK_API_KEY", "fake-test-token")
+        translations = []
+
+        async def language_response(self, model, request_id, agent, system, payload):
+            if agent == "Карточки мест":
+                return {"cards": [{"index": item["index"], "name": "Городской музей",
+                                   "summary": "Музей искусства.", "reason": "Подходит для знакомства с архитектурой."}
+                                  for item in payload["places"]]}
+            if agent == "Перевод описания":
+                translations.append(payload["text"])
+                return {"description": "Искусство и архитектура."}
+            return {}
+
+        monkeypatch.setattr(LLM, "json", language_response)
+        localized = client.post("/api/v1/city/plans", json={
+            "city": "Shanghai", "prompt": "Архитектура", "model": "deepseek:deepseek-flash",
+        }).json()
+        stop = localized["days"][0]["visits"][0]
+        assert stop["copy"]["summary"] == "Музей искусства."
+        assert "Подходит" in stop["copy"]["reason"]
+        details_path = "/api/v1/city/plans/" + localized["id"] + "/place"
+        for _ in range(2):
+            description = client.get(details_path, params={"place_id": stop["place"]["id"]}).json()
+            assert description["description"] == "Искусство и архитектура."
+        assert translations == ["art architecture"]

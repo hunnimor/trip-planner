@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#163d34">
   <title>TripAI — маршруты по городу</title>
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/assets/styles.css">
   <link rel="stylesheet" href="/assets/city.css">
-  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="/assets/vendor/leaflet/leaflet.js"></script>
   <script defer src="/assets/city.js"></script>
 </head>
 <body class="city-page">
@@ -40,17 +40,8 @@
           <label class="field"><span>Начать с</span><input name="start_after" type="time" value="10:00" max="23:00" required></label>
           <label class="field"><span>Ходьба, мин. в день</span><input name="max_walk" type="number" min="15" max="360" value="120" required></label>
         </div>
-        <fieldset class="city-interests">
-          <legend>Интересы</legend>
-          <label><input type="checkbox" name="interests" value="Архитектура" checked><span>Архитектура</span></label>
-          <label><input type="checkbox" name="interests" value="Музеи"><span>Музеи</span></label>
-          <label><input type="checkbox" name="interests" value="Природа" checked><span>Природа</span></label>
-          <label><input type="checkbox" name="interests" value="Гастрономия"><span>Гастрономия</span></label>
-          <label><input type="checkbox" name="interests" value="Шопинг"><span>Шопинг</span></label>
-          <label><input type="checkbox" name="interests" value="Ночная жизнь"><span>Ночная жизнь</span></label>
-        </fieldset>
         <div class="prompt-row">
-          <label class="prompt-field"><span>Дополнительные пожелания</span><textarea name="prompt" rows="2" maxlength="1500" placeholder="Не хочу вставать раньше 10 утра, люблю сады и прогулки у воды."></textarea></label>
+          <label class="prompt-field"><span>Что хочется увидеть?</span><textarea name="prompt" rows="2" maxlength="1500" placeholder="Люблю тихие сады и старую архитектуру. Хочу попробовать местную кухню."></textarea></label>
           <button class="primary" id="city-submit" type="submit" disabled>Собрать маршрут ↗</button>
         </div>
         <p id="city-data" class="data-note" role="status">Загружаем каталог TripTailor…</p>
@@ -69,6 +60,17 @@
         <option value="+dict">Со справочником</option><option value="+rag">Гибридный поиск</option><option value="+ensemble">Ансамбль методов и агенты</option>
       </select></label>
       <button type="submit" class="primary">Сохранить</button>
+    </form>
+  </dialog>
+  <dialog id="city-chat" class="city-chat">
+    <header class="dialog-heading">
+      <div><h2>Чат с агентом</h2><p id="city-chat-route" class="muted"></p></div>
+      <button type="button" class="icon-button" id="city-chat-close" aria-label="Закрыть чат">×</button>
+    </header>
+    <div id="city-chat-messages" class="chat-messages" aria-live="polite"></div>
+    <form id="city-chat-form" class="chat-form">
+      <label class="prompt-field"><span>Сообщение агенту</span><textarea name="message" rows="2" maxlength="600" required placeholder="Например, замени место 2 в день 1."></textarea></label>
+      <button type="submit" class="primary">Отправить</button>
     </form>
   </dialog>
 </body>

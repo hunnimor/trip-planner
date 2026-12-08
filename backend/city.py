@@ -8,7 +8,8 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, field_validator
 
-from .catalog import Catalog
+from .catalog import Catalog, tokens
+from .city_copy import present_stops
 from .llm import ProviderError
 from .models import Mode, Place
 from .planner import Agent
@@ -283,9 +284,12 @@ async def preferences(request, model, llm, request_id):
     return query, start, walk, dining
 
 
-async def city_plan(request, model, catalog, llm, routing, live=True, geometry=True, dining_enabled=True):
+async def city_plan(request, model, catalog, llm, routing, live=True, geometry=True, dining_enabled=True,
+                    fixed_constraints=False, presentation=True):
     request_id = str(uuid4())
     query, start, walk_limit, dining = await preferences(request, model, llm, request_id)
+    if fixed_constraints:
+        start, walk_limit = request.start_after, request.max_walk
     places, examples = await asyncio.to_thread(catalog.candidates, request, query, dining and dining_enabled)
     if not places:
         return {"status": "unsatisfied", "message": "Нет мест с подходящими ценами и часами. Проверьте бюджет или исключения."}
@@ -305,7 +309,7 @@ async def city_plan(request, model, catalog, llm, routing, live=True, geometry=T
         shape, shape_source = await routing.geometry(stops, source) if geometry else ([], source)
         visits = [{**visit, "place": place.model_dump(mode="json")} for visit, place in zip(day["visits"], stops, strict=True)]
         output_days.append({**day, "visits": visits, "geometry": shape, "geometry_source": shape_source})
-    return {
+    result = {
         "status": "review" if state["errors"] or any(not d["visits"] for d in output_days) else "ready",
         "id": request_id, "request": request.model_dump(), "city_name": CITY_NAMES[request.city],
         "model": model.id, "start_after": start, "max_walk": walk_limit, "routing": source,
@@ -313,9 +317,12 @@ async def city_plan(request, model, catalog, llm, routing, live=True, geometry=T
         "assessment": state["assessment"], "errors": state["errors"], "reasoning_log": state["log"],
         "retrieved": [place.id for place in places], "examples": examples,
     }
+    if presentation:
+        await present_stops(result, model, llm)
+    return result
 
 
-async def replace_city_stop(plan, place_id, catalog, routing):
+async def replace_city_stop(plan, place_id, catalog, routing, focus=""):
     started = datetime.now(timezone.utc)
     request = CityRequest.model_validate(plan["request"])
     day = next(day for day in plan["days"] if any(v["place"]["id"] == place_id for v in day["visits"]))
@@ -325,12 +332,28 @@ async def replace_city_stop(plan, place_id, catalog, routing):
     kind = original["place"]["kind"]
     booked = {visit["place"]["id"] for day in plan["days"] for visit in day["visits"]}
     excluded = booked | set(request.excluded)
-    query = " ".join([*(CITY_TAGS.get(tag, tag) for tag in request.interests), request.prompt,
-                      original["place"]["description"]])
+    if focus:
+        query = focus
+    else:
+        query = " ".join([*(CITY_TAGS.get(tag, tag) for tag in request.interests), request.prompt,
+                          original["place"]["description"]])
     budget = request.budget - plan["total"] + original["cost"]
     ranked = await asyncio.to_thread(catalog.index.search, request.city, kind, query, request.mode,
                                      len(catalog.index.matching(request.city, kind)))
-    options = [place for place in ranked if place.id not in excluded and place.price * request.guests <= budget][:24]
+    options = [place for place in ranked if place.id not in excluded and place.price * request.guests <= budget]
+    if focus:
+        named = [place for place in ranked if place.name.casefold() == focus.casefold().strip()]
+        if named:
+            options = [place for place in options if place in named]
+        for pattern, tags in (
+            (r"парк|природ|\bpark\b", {"park", "parks"}),
+            (r"сад|\bgarden\b", {"garden", "gardens"}),
+            (r"музе|\bmuseum\b", {"museum", "museums"}),
+        ):
+            if re.search(pattern, focus, re.I):
+                options = [place for place in options if tags.intersection(tokens(place.name + " " + place.description))]
+                break
+    options = options[:24]
 
     previous = visits[position - 1] if position else None
     following = visits[position + 1] if position + 1 < len(visits) else None
@@ -365,8 +388,11 @@ async def replace_city_stop(plan, place_id, catalog, routing):
     updated = visits.copy()
     updated[position] = {**original, "place": place.model_dump(mode="json"), "cost": cost,
                          "starts": begins, "ends": ends, "walk_minutes": incoming}
+    updated[position].pop("copy", None)
     if following:
         updated[position + 1] = {**following, "walk_minutes": outgoing}
+        if outgoing != following["walk_minutes"]:
+            updated[position + 1].pop("copy", None)
     original_routing = day.get("routing") or plan["routing"]
     routing_mode = source if not fixed_walk or source == original_routing else "mixed"
     points = [CityPlace.model_validate(visit["place"]) for visit in updated]

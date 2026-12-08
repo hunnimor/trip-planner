@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from hashlib import sha256
 import os
 from pathlib import Path
 from typing import Literal
@@ -13,6 +14,8 @@ from pydantic import BaseModel, Field
 
 from .catalog import DESTINATION_NAMES, REGIONS, load_catalog
 from .city import CITY_NAMES, CityCatalog, CityRequest, city_plan, replace_city_stop
+from .city_chat import chat_answer
+from .city_copy import full_place, place_facts, present_stops
 from .city_routing import CityRouting
 from .llm import LLM, ProviderError, models
 from .models import TripRequest
@@ -97,6 +100,10 @@ def city_history(request: Request):
 
 @app.post("/api/v1/city/plans")
 async def create_city_plan(request: Request, payload: CityRequest):
+    return await build_city_plan(request, payload)
+
+
+async def build_city_plan(request, payload, thread_id=None):
     if request.app.state.city_catalog is None:
         raise HTTPException(503, "Каталог TripTailor ещё не импортирован.")
     choices = models()
@@ -106,6 +113,7 @@ async def create_city_plan(request: Request, payload: CityRequest):
     result = await city_plan(payload, model, request.app.state.city_catalog, request.app.state.city_llm,
                              request.app.state.city_routing)
     if result.get("id"):
+        result["thread_id"] = thread_id or result["id"]
         request.app.state.city_store.save(result["id"], request.state.session, result)
     return result
 
@@ -132,13 +140,107 @@ async def revise_city_plan(request: Request, plan_id: UUID, edit: EditStop):
             raise HTTPException(503, "Каталог TripTailor ещё не импортирован.")
         result = await replace_city_stop(plan, edit.place_id, catalog, request.app.state.city_routing)
         if result.get("id"):
+            result["thread_id"] = plan.get("thread_id", plan["id"])
+            available = models()
+            model = available.get(plan["model"], available["local"])
+            await present_stops(result, model, request.app.state.city_llm)
             repository.save(result["id"], request.state.session, result)
         return result
     payload = CityRequest.model_validate({
         **plan["request"], "excluded": excluded, "model": plan["model"],
         "start_after": plan["start_after"], "max_walk": plan["max_walk"],
     })
-    return await create_city_plan(request, payload)
+    return await build_city_plan(request, payload, plan.get("thread_id", plan["id"]))
+
+
+def owned_city_plan(request, plan_id):
+    plan = request.app.state.city_store.plan(str(plan_id), request.state.session)
+    if plan is None:
+        raise HTTPException(404, "Маршрут не найден.")
+    return plan
+
+
+@app.get("/api/v1/city/plans/{plan_id}/place")
+async def city_place(request: Request, plan_id: UUID, place_id: str):
+    plan = owned_city_plan(request, plan_id)
+    visit = next((v for day in plan["days"] for v in day["visits"] if v["place"]["id"] == place_id), None)
+    if visit is None:
+        raise HTTPException(404, "Остановка не найдена.")
+    source = visit["place"]["guide_note"] or visit["place"]["description"]
+    key = sha256(f"{place_id}\n{source}".encode()).hexdigest()
+    repository = request.app.state.city_store
+    guests = plan["request"]["guests"]
+    if description := repository.translation(key):
+        return {"description": description, "facts": place_facts(visit, guests), "translation_available": True}
+    available = models()
+    model = available.get(plan["model"], available["local"])
+    result = await full_place(visit, guests, model, request.app.state.city_llm, plan["id"])
+    if result["translation_available"]:
+        repository.save_translation(key, result["description"])
+    return result
+
+
+class ChatMessage(BaseModel):
+    message: str = Field(min_length=1, max_length=600)
+
+
+class ChatDecision(BaseModel):
+    decision: Literal["accepted", "rejected"]
+
+
+def chat_entry(entry):
+    result = {key: entry[key] for key in ("id", "base_plan", "message", "reply", "decision")}
+    if preview := entry.get("preview"):
+        result["proposal"] = {
+            "total": preview["total"], "budget": preview["request"]["budget"], "start_after": preview["start_after"],
+            "walk_minutes": sum(day["walk_minutes"] for day in preview["days"]),
+            "estimated_walk": any((day.get("routing") or preview["routing"]) != "osrm" for day in preview["days"]),
+            "days": [{"number": day["number"], "places": [
+                {"name": v.get("copy", {}).get("name") or v["place"]["name"], "starts": v["starts"]}
+                for v in day["visits"]]} for day in preview["days"]],
+        }
+    return result
+
+
+@app.get("/api/v1/city/plans/{plan_id}/chat")
+def city_chat_history(request: Request, plan_id: UUID):
+    plan = owned_city_plan(request, plan_id)
+    rows = request.app.state.city_store.chat(request.state.session, plan.get("thread_id", plan["id"]))
+    return [chat_entry(row) for row in rows]
+
+
+@app.post("/api/v1/city/plans/{plan_id}/chat")
+async def city_chat_message(request: Request, plan_id: UUID, payload: ChatMessage):
+    plan = owned_city_plan(request, plan_id)
+    message = payload.message.strip()
+    if not message:
+        raise HTTPException(422, "Напишите сообщение.")
+    catalog = request.app.state.city_catalog
+    if catalog is None:
+        raise HTTPException(503, "Каталог TripTailor ещё не импортирован.")
+    repository = request.app.state.city_store
+    thread = plan.get("thread_id", plan["id"])
+    recent = [{"message": row["message"], "reply": row["reply"], "decision": row["decision"]}
+              for row in repository.chat(request.state.session, thread)[-6:]]
+    available = models()
+    model = available.get(plan["model"], available["local"])
+    llm = request.app.state.city_llm
+    reply, preview = await chat_answer(message, plan, model, catalog, llm, request.app.state.city_routing, recent)
+    if preview:
+        preview["thread_id"] = thread
+        await present_stops(preview, model, llm)
+    entry = dict(id=str(uuid4()), base_plan=plan["id"], message=message, reply=reply, preview=preview, decision=None)
+    repository.add_chat(entry["id"], request.state.session, thread, plan["id"], message, reply, preview)
+    return chat_entry(entry)
+
+
+@app.post("/api/v1/city/plans/{plan_id}/chat/{entry_id}")
+def decide_city_chat(request: Request, plan_id: UUID, entry_id: UUID, payload: ChatDecision):
+    owned_city_plan(request, plan_id)
+    plan = request.app.state.city_store.decide_chat(str(entry_id), request.state.session, str(plan_id), payload.decision)
+    if plan is None:
+        raise HTTPException(409, "Это предложение уже обработано или относится к другой версии маршрута.")
+    return {"decision": payload.decision, "plan": plan or None}
 
 
 @app.get("/api/v1/city/plans/{plan_id}/log")
