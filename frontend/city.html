@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f6f9">
+  <meta name="theme-color" content="#f8f4ea">
   <meta name="description" content="Соберите пеший маршрут по Шанхаю, Нанкину, Сучжоу или Ханчжоу с расписанием и сметой.">
   <title>TripAI — маршруты по городу</title>
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
@@ -14,20 +14,19 @@
   <script defer src="/assets/city.js"></script>
   <script defer src="/assets/city-settings.js"></script>
 </head>
-<body class="city-page" data-view="edit">
-  <a class="skip-planner" href="#city-main">К содержанию</a>
-  <aside class="workspace-nav">
+<body class="city-page">
+  <a class="skip-planner" href="#city-form">К форме маршрута</a>
+  <header class="site-header wrap">
     <a class="brand" href="/" aria-label="TripAI, главная">TripAI</a>
-    <nav aria-label="Поездки">
-      <button class="nav-link" id="city-history" type="button">Мои поездки</button>
-      <div id="workspace-trip" class="workspace-trip" hidden></div>
-      <button class="nav-link" id="city-new-trip" type="button">Новая поездка</button>
-      <button class="nav-link" id="city-settings-open" type="button">Настройки</button>
+    <nav aria-label="Навигация">
+      <a class="nav-link active" href="#city-form">Планировщик</a>
+      <button class="nav-link" id="city-history" type="button">Мои маршруты</button>
     </nav>
-  </aside>
+    <button type="button" id="city-settings-open" class="settings">Настройки</button>
+  </header>
 
-  <main id="city-main" class="workspace-main" tabindex="-1">
-    <section id="city-planner" class="city-planner" aria-labelledby="planner-title">
+  <main class="wrap">
+    <section class="city-planner" aria-labelledby="planner-title">
       <div class="planner-main">
         <h1 id="planner-title">Маршрут по городу<br>на 2–3 дня</h1>
         <p class="planner-intro">Выбери город и расскажи, что любишь. TripAI подберёт места, распишет визиты по часам и покажет путь на карте.</p>
@@ -56,11 +55,22 @@
     </section>
 
     <section id="city-result" class="dynamic city-result" aria-live="polite" hidden></section>
-    <footer class="site-footer">
-      <p>Фото Шанхая · <a href="https://commons.wikimedia.org/wiki/File:Shanghai,_China_skyline.jpg">Quintin Soloviev</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
-      <a href="/docs">Документация API ↗</a>
-    </footer>
   </main>
+  <footer class="wrap site-footer">
+    <span>TripAI</span>
+    <details class="photo-credits">
+      <summary>Авторы фотографий</summary>
+      <ul>
+        <li><a href="https://commons.wikimedia.org/wiki/File:Shanghai,_China_skyline.jpg">Пудун · Quintin Soloviev</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+        <li><a href="https://commons.wikimedia.org/wiki/File:Shanghai,_Yuyuan_Garden.jpg">Шанхай · Elizaveta Butryn</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+        <li><a href="https://commons.wikimedia.org/wiki/File:Zhan_Yuan,_Nanjing.jpg">Нанкин · 钉钉</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+        <li><a href="https://commons.wikimedia.org/wiki/File:Humble_Administrator%27s_Garden_Suzhou_(2024)_-_img_01.jpg">Сучжоу · Chainwit.</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+        <li><a href="https://commons.wikimedia.org/wiki/File:Pavillion_Under_Willows_in_Hangzhou.jpg">Ханчжоу · Sixian Yu</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+      </ul>
+      <p>Фотографии уменьшены, переведены в WebP и кадрированы в интерфейсе.</p>
+    </details>
+    <a href="/docs">Документация API ↗</a>
+  </footer>
   <dialog id="city-settings" class="model-settings">
     <header class="dialog-heading"><h2>Настройки</h2><button type="button" class="icon-button" id="city-settings-close" aria-label="Закрыть настройки">×</button></header>
     <div class="tabs settings-tabs">
@@ -135,10 +145,10 @@
     </form>
   </dialog>
   <section id="city-chat" class="city-chat" aria-labelledby="city-chat-title" hidden>
-    <header class="chat-heading"><h2 id="city-chat-title">Агент TripAI</h2></header>
+    <h3 id="city-chat-title">Чат с агентом</h3>
     <div id="city-chat-messages" class="chat-messages" aria-live="polite"></div>
     <form id="city-chat-form" class="chat-form">
-      <label class="prompt-field"><span class="visually-hidden">Сообщение агенту</span><textarea name="message" rows="1" maxlength="600" required placeholder="Напишите сообщение…"></textarea></label>
+      <label class="prompt-field"><span>Сообщение агенту</span><textarea name="message" rows="2" maxlength="600" required placeholder="Например, замени место 2 в день 1."></textarea></label>
       <button type="submit" class="primary">Отправить</button>
     </form>
   </section>
