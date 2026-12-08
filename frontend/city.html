@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fbfaf7">
+  <meta name="theme-color" content="#f8f4ea">
   <meta name="description" content="Соберите пеший маршрут по Шанхаю, Нанкину, Сучжоу или Ханчжоу с расписанием и сметой.">
   <title>TripAI — маршруты по городу</title>
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
@@ -17,7 +17,7 @@
 <body class="city-page">
   <a class="skip-planner" href="#city-form">К форме маршрута</a>
   <header class="site-header wrap">
-    <a class="brand" href="/" aria-label="TripAI, главная"><span class="brand-mark">↗</span> TripAI</a>
+    <a class="brand" href="/" aria-label="TripAI, главная">TripAI</a>
     <nav aria-label="Навигация">
       <a class="nav-link active" href="#city-form">Планировщик</a>
       <button class="nav-link" id="city-history" type="button">Мои маршруты</button>
@@ -58,7 +58,17 @@
   </main>
   <footer class="wrap site-footer">
     <span>TripAI</span>
-    <p>Фото Шанхая · <a href="https://commons.wikimedia.org/wiki/File:Shanghai,_China_skyline.jpg">Quintin Soloviev</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+    <details class="photo-credits">
+      <summary>Авторы фотографий</summary>
+      <ul>
+        <li><a href="https://commons.wikimedia.org/wiki/File:Shanghai,_China_skyline.jpg">Пудун · Quintin Soloviev</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+        <li><a href="https://commons.wikimedia.org/wiki/File:Shanghai,_Yuyuan_Garden.jpg">Шанхай · Elizaveta Butryn</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+        <li><a href="https://commons.wikimedia.org/wiki/File:Zhan_Yuan,_Nanjing.jpg">Нанкин · 钉钉</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+        <li><a href="https://commons.wikimedia.org/wiki/File:Humble_Administrator%27s_Garden_Suzhou_(2024)_-_img_01.jpg">Сучжоу · Chainwit.</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+        <li><a href="https://commons.wikimedia.org/wiki/File:Pavillion_Under_Willows_in_Hangzhou.jpg">Ханчжоу · Sixian Yu</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+      </ul>
+      <p>Фотографии уменьшены, переведены в WebP и кадрированы в интерфейсе.</p>
+    </details>
     <a href="/docs">Документация API ↗</a>
   </footer>
   <dialog id="city-settings" class="model-settings">

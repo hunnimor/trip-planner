@@ -50,6 +50,12 @@ const money = (value) => value.toLocaleString("ru-RU") + " ¥";
 const time = (value) => [Math.floor(value / 60), value % 60].map((part) => String(part).padStart(2, "0")).join(":");
 const minutes = (value) => value < 60 ? value + " мин." : Math.floor(value / 60) + " ч " + value % 60 + " мин.";
 const placeName = (visit) => visit.copy?.name || visit.place.name;
+const cityPhotoAlt = {
+  Shanghai: "Павильоны сада Юйюань в Шанхае",
+  Nanjing: "Сад Чжанъюань в Нанкине",
+  Suzhou: "Сад скромного чиновника в Сучжоу",
+  Hangzhou: "Павильон под ивами в Ханчжоу",
+};
 
 function mapDay(day, target, caption) {
   if (map) map.remove();
@@ -63,7 +69,8 @@ function mapDay(day, target, caption) {
     maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
   if (day.geometry.length > 1) L.polyline(day.geometry, {
-    color: "#2049cd", weight: 5, opacity: 0.84, dashArray: day.geometry_source === "osrm" ? null : "6 9",
+    color: getComputedStyle(target).getPropertyValue("--accent").trim(),
+    weight: 5, opacity: 0.84, dashArray: day.geometry_source === "osrm" ? null : "6 9",
   }).addTo(map);
   const bounds = [];
   for (const [index, visit] of day.visits.entries()) {
@@ -83,13 +90,25 @@ function render(plan, selectedDay = 0, scroll = true) {
   activePlan = plan;
   activeDay = selectedDay;
   const title = node("h2", plan.city_name + " на " + plan.request.days + " дня");
+  const heading = node("header", "", "route-heading");
+  const headingText = node("div", "", "route-heading-text");
+  headingText.append(title, node("p", "Пеший маршрут по городу"));
+  const photoAlt = cityPhotoAlt[plan.request.city];
+  if (photoAlt) {
+    const photo = node("img", "", "route-photo");
+    photo.alt = photoAlt;
+    photo.src = "/assets/cities/" + plan.request.city.toLowerCase() + ".webp";
+    heading.append(photo);
+  }
+  heading.append(headingText);
   const summary = node("dl", "", "city-summary");
-  for (const [label, value] of [["Смета на всех", money(plan.total)], ["Бюджет", money(plan.request.budget)],
+  for (const [label, value] of [["Бюджет", money(plan.request.budget)], ["Смета на всех", money(plan.total)],
     ["Начало дня", time(plan.start_after)], ["Лимит ходьбы в день", minutes(plan.max_walk)]]) {
     const metric = node("div");
     metric.append(node("dt", label), node("dd", value));
     summary.append(metric);
   }
+  heading.append(summary);
   const tabs = node("div", "", "tabs");
   for (const [index, day] of plan.days.entries()) {
     const tab = button("День " + day.number, () => {
@@ -101,7 +120,11 @@ function render(plan, selectedDay = 0, scroll = true) {
   }
   const chatLink = node("a", "К чату ↓", "chat-open");
   chatLink.href = "#city-chat";
-  tabs.append(chatLink);
+  const mapLink = node("a", "К карте ↓", "map-open");
+  mapLink.href = "#city-route-map";
+  const jumps = node("div", "", "route-jumps");
+  jumps.append(mapLink, chatLink);
+  tabs.append(jumps);
   const status = node("p", "", "muted route-status");
   status.setAttribute("role", "status");
   if (plan.revision) {
@@ -113,18 +136,24 @@ function render(plan, selectedDay = 0, scroll = true) {
   }
   const day = plan.days[selectedDay];
   const timeline = node("article", "", "timeline");
-  timeline.append(node("h3", "Расписание"), node("p", "День " + day.number + " · " + money(day.cost) + " · " + minutes(day.walk_minutes) + " пешком" +
+  timeline.append(tabs, node("h3", "Расписание"), node("p", money(day.cost) + " за день · " + minutes(day.walk_minutes) + " пешком" +
     ((day.routing || plan.routing) !== "osrm" ? " по оценке" : ""), "muted timeline-summary"));
   const stops = node("ol", "", "city-stops");
   for (const [index, visit] of day.visits.entries()) {
     const card = node("li", "", "city-visit");
     const marker = node("span", String(index + 1), "stop-marker");
     marker.setAttribute("aria-hidden", "true");
+    const timing = node("div", "", "stop-timing");
+    const start = node("time", time(visit.starts), "stop-start");
+    const end = node("time", time(visit.ends), "stop-end");
+    start.dateTime = time(visit.starts);
+    end.dateTime = time(visit.ends);
+    timing.append(marker, start, node("span", "до "), end);
     const details = node("div", "", "stop-content");
-    details.append(node("time", time(visit.starts) + "–" + time(visit.ends)));
-    if (visit.walk_minutes) details.append(node("span", " · " + minutes(visit.walk_minutes) + " пешком от предыдущей остановки", "stop-walk"));
-    details.append(node("h4", placeName(visit)),
-      node("p", money(visit.cost) + " на всех · " + (visit.place.kind === "restaurant" ? "ориентир по чеку" : "вход по каталогу"), "muted"));
+    details.append(node("h4", placeName(visit)));
+    const price = money(visit.cost) + " на всех · " + (visit.place.kind === "restaurant" ? "ориентир по чеку" : "вход по каталогу");
+    const walk = visit.walk_minutes ? " · " + minutes(visit.walk_minutes) + " пешком от предыдущей остановки" : "";
+    details.append(node("p", price + walk, "muted stop-meta"));
     if (visit.copy?.summary) details.append(node("p", visit.copy.summary, "place-summary"));
     if (visit.copy?.reason) {
       const reason = node("p", "", "place-reason");
@@ -178,11 +207,13 @@ function render(plan, selectedDay = 0, scroll = true) {
       control.setAttribute("aria-label", label + " " + placeName(visit));
       actions.append(control);
     }
-    card.append(marker, details, actions);
+    details.append(actions);
+    card.append(timing, details);
     stops.append(card);
   }
   timeline.append(day.visits.length ? stops : node("p", "При заданных условиях на этот день не подобрались места.", "muted"));
   const mapCard = node("article", "", "map-card");
+  mapCard.id = "city-route-map";
   const target = node("div", "", "city-map");
   target.setAttribute("aria-label", "Карта пешего маршрута");
   const caption = node("p", "", "muted city-map-caption");
@@ -199,7 +230,7 @@ function render(plan, selectedDay = 0, scroll = true) {
   for (const entry of plan.reasoning_log) entries.append(node("li", entry.agent + " · " + entry.summary));
   log.append(node("summary", "Как проверяли маршрут"), entries);
   const notes = node("p", "TripTailor · Справочные цены и часы. Пешее время рассчитано между остановками; до первой и после последней точки добираетесь самостоятельно.", "muted");
-  show(title, summary, tabs, status, grid, ...(plan.errors || []).map((error) => node("p", error, "city-error")),
+  show(heading, status, grid, ...(plan.errors || []).map((error) => node("p", error, "city-error")),
     ...(plan.assessment ? [node("p", plan.assessment, "assessment")] : []), notes, log);
   if (chatState?.planId !== plan.id) loadChat(plan);
   else if (chatWasVisible) chatMessages.scrollTop = chatScroll;
@@ -237,7 +268,7 @@ function renderChat(state, status = "") {
   chatForm.querySelector("button").disabled = state.busy;
   chatMessages.replaceChildren();
   if (!state.entries.length) {
-    chatMessages.append(node("p", "Спроси, почему выбрали место, или напиши, что изменить. Правка вступит в силу после твоего подтверждения.", "chat-agent"));
+    chatMessages.append(node("p", "Спроси о маршруте или предложи правку. Изменения применяются после подтверждения.", "chat-agent"));
   }
   for (const entry of state.entries) {
     chatMessages.append(node("p", entry.message, "chat-user"), node("p", entry.reply, "chat-agent"));
