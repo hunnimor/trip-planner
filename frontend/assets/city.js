@@ -216,9 +216,11 @@ form.addEventListener("submit", async (event) => {
     show(node("p", error.message, "message error"));
   } finally {
     submit.disabled = false;
-    submit.textContent = "Собрать маршрут ↗";
+    submit.textContent = "Собрать маршрут →";
   }
 });
+
+byId("planner-options").addEventListener("invalid", () => { byId("planner-options").open = true; }, true);
 
 function renderChat(state, status = "") {
   if (state !== chatState || !chat.isConnected) return;
@@ -334,7 +336,7 @@ async function init() {
     await restoreModelSettings(data);
     submit.disabled = !data.records;
     byId("city-data").textContent = data.records
-      ? "TripTailor · " + data.records.toLocaleString("ru-RU") + " мест в четырёх городах. Смета включает посещения и выбранные рестораны."
+      ? "В каталоге " + data.records.toLocaleString("ru-RU") + " мест. Смета включает входные билеты и выбранные рестораны."
       : "Каталог TripTailor нужно импортировать перед запуском. Команда есть в README.";
   } catch (error) {
     byId("city-data").textContent = error.message;

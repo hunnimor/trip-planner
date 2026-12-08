@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#163d34">
+  <meta name="theme-color" content="#fbfaf7">
   <title>TripAI — маршруты по городу</title>
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css">
@@ -24,37 +24,42 @@
   </header>
 
   <main class="wrap">
-    <section class="hero city-hero">
-      <div class="hero-copy">
-        <h1>Город<br>в твоём ритме</h1>
-        <p class="hero-text">Места по интересам, расписание по часам и пеший маршрут на карте.</p>
-      </div>
-    </section>
-
-    <section class="planner city-planner" aria-label="Параметры прогулки">
-      <form id="city-form">
-        <div class="city-fields">
-          <label class="field"><span>Город</span><select name="city" required></select></label>
-          <label class="field"><span>На сколько</span><select name="days"><option value="2">2 дня</option><option value="3">3 дня</option></select></label>
-          <label class="field"><span>Человек</span><input name="guests" type="number" min="1" max="6" value="1" required></label>
-          <label class="field"><span>Бюджет на всех, ¥</span><input name="budget" type="number" min="0" max="1000000" value="500" required></label>
-          <label class="field"><span>Начать с</span><input name="start_after" type="time" value="10:00" max="23:00" required></label>
-          <label class="field"><span>Ходьба, мин. в день</span><input name="max_walk" type="number" min="15" max="360" value="120" required></label>
-        </div>
-        <div class="prompt-row">
-          <label class="prompt-field"><span>Что хочется увидеть?</span><textarea name="prompt" rows="2" maxlength="1500" placeholder="Люблю тихие сады и старую архитектуру. Хочу попробовать местную кухню."></textarea></label>
-          <button class="primary" id="city-submit" type="submit" disabled>Собрать маршрут ↗</button>
-        </div>
-        <div class="form-footer">
+    <section class="city-planner" aria-labelledby="planner-title">
+      <div class="planner-main">
+        <h1 id="planner-title">Маршрут по городу<br>на 2–3 дня</h1>
+        <p class="planner-intro">Выбери город и расскажи, что любишь. TripAI подберёт места, распишет визиты по часам и покажет путь на карте.</p>
+        <form id="city-form">
+          <div class="city-fields city-essentials">
+            <label class="field"><span>Город</span><select name="city" required></select></label>
+            <label class="field"><span>Длительность</span><select name="days"><option value="2">2 дня</option><option value="3">3 дня</option></select></label>
+            <label class="field"><span>Бюджет на всех, ¥</span><input name="budget" type="number" min="0" max="1000000" value="500" required></label>
+          </div>
+          <label class="prompt-field"><span>Что хочется увидеть?</span><textarea name="prompt" rows="3" maxlength="1500" placeholder="Например, тихие сады, старые кварталы и местная кухня"></textarea></label>
+          <details class="planner-options" id="planner-options">
+            <summary>Время, ходьба и число человек</summary>
+            <div class="city-fields">
+              <label class="field"><span>Человек</span><input name="guests" type="number" min="1" max="6" value="1" required></label>
+              <label class="field"><span>Начало дня</span><input name="start_after" type="time" value="10:00" max="23:00" required></label>
+              <label class="field"><span>Ходьба, мин. в день</span><input name="max_walk" type="number" min="15" max="360" value="120" required></label>
+            </div>
+          </details>
+          <button class="primary" id="city-submit" type="submit" disabled>Собрать маршрут →</button>
           <p id="city-data" class="data-note" role="status">Загружаем каталог TripTailor…</p>
-          <p id="active-model-label" class="data-note"></p>
-        </div>
-      </form>
+        </form>
+      </div>
+      <figure class="planner-photo">
+        <img src="/assets/shanghai.webp" width="1440" height="960" alt="Небоскрёбы района Пудун на берегу реки Хуанпу в Шанхае" fetchpriority="high">
+        <figcaption>Шанхай, Китай</figcaption>
+      </figure>
     </section>
 
     <section id="city-result" class="dynamic city-result" aria-live="polite" hidden></section>
   </main>
-  <footer class="wrap site-footer"><span>TripAI</span><a href="/docs">Документация API ↗</a></footer>
+  <footer class="wrap site-footer">
+    <span>TripAI</span>
+    <p>Фото <a href="https://commons.wikimedia.org/wiki/File:Shanghai,_China_skyline.jpg">Quintin Soloviev</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+    <a href="/docs">Документация API ↗</a>
+  </footer>
   <dialog id="city-settings" class="model-settings">
     <header class="dialog-heading"><h2>Настройки</h2><button type="button" class="icon-button" id="city-settings-close" aria-label="Закрыть настройки">×</button></header>
     <div class="tabs settings-tabs">
@@ -63,6 +68,7 @@
     </div>
     <p id="model-status" class="muted" role="status"></p>
     <section id="models-panel">
+      <p id="active-model-label" class="data-note"></p>
       <div id="connected-models" class="connected-models"></div>
       <form id="model-profile" class="model-profile">
         <h3 id="model-profile-title">Подключить модель</h3>

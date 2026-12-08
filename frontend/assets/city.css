@@ -1,7 +1,95 @@
-.city-hero{min-height:405px;background-position:center 52%;padding-bottom:105px}
-.city-hero h1{font-size:clamp(60px,8vw,110px);line-height:.89}
-.city-planner{margin-top:-74px}
-.city-fields{display:grid;grid-template-columns:1.25fr 1fr .68fr 1.18fr 1fr 1.2fr;gap:8px}
+@font-face {
+  font-family: Manrope;
+  src: url(fonts/manrope-cyrillic.woff2) format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: Manrope;
+  src: url(fonts/manrope-latin.woff2) format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+.city-page {
+  --ink: #192238;
+  --muted: #515c70;
+  --paper: #fbfaf7;
+  --white: #fff;
+  --accent: #2049cd;
+  --accent-hover: #1636a8;
+  --line: #dadfea;
+  --green: var(--accent);
+  --tint: #e8eeff;
+  font-family: Manrope, "Segoe UI", sans-serif;
+}
+
+.city-page .wrap { width: min(1220px, calc(100% - 72px)); }
+.city-page h1, .city-page h2 { font-family: inherit; font-weight: 800; letter-spacing: -.055em; }
+.city-page .site-header { min-height: 76px; gap: clamp(18px, 4vw, 52px); border-bottom: 1px solid var(--line); }
+.city-page .brand-mark { width: 31px; height: 31px; border-radius: 7px; background: var(--accent); color: white; font-size: 20px; }
+.city-page .nav-link, .city-page .settings { padding-block: 12px; }
+.city-page .settings { padding-inline: 0; border-radius: 0; background: transparent; }
+.city-page .settings:hover, .city-page .site-footer a:hover { color: var(--accent); }
+.city-page :is(button, a, summary, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.city-page .primary { border-radius: 8px; background: var(--accent); color: white; }
+.city-page .primary:hover { background: var(--accent-hover); }
+
+.city-planner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(26px, 5.4vw, 80px);
+  align-items: stretch;
+  margin-block: clamp(28px, 5vw, 66px);
+}
+
+.planner-main { align-self: center; min-width: 0; }
+.city-planner h1 { margin: 0 0 16px; font-size: clamp(38px, 4.5vw, 68px); line-height: 1.04; }
+.planner-intro { max-width: 45ch; margin: 0 0 27px; color: var(--muted); font-size: 16px; line-height: 1.65; }
+.city-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.city-essentials { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); margin-bottom: 14px; }
+.city-page .field, .city-page .prompt-field { background: #f0f2f6; border-radius: 8px; padding: 10px 12px; gap: 3px; }
+.city-page .field span, .city-page .prompt-field span { font-size: 12px; color: var(--muted); }
+.city-page .field:focus-within, .city-page .prompt-field:focus-within { outline-color: var(--accent); }
+.city-page .prompt-field textarea { font-size: 15px; line-height: 1.5; }
+.city-page .prompt-field textarea::placeholder { color: var(--muted); }
+.planner-options { margin: 11px 0 14px; }
+.planner-options summary { width: fit-content; padding: 8px 1px; color: var(--accent); font-size: 13px; font-weight: 750; cursor: pointer; }
+.planner-options[open] .city-fields { margin-block: 4px 14px; }
+#city-submit { min-height: 48px; padding-inline: 22px; }
+#city-data { margin: 12px 0 0; }
+
+.planner-photo { position: relative; min-height: 538px; isolation: isolate; overflow: hidden; margin: 0; border-radius: 12px; background: #bfd1e6; }
+.planner-photo img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 54% center; }
+.planner-photo figcaption { position: absolute; bottom: 16px; left: 16px; padding: 7px 10px; border-radius: 6px; background: var(--paper); font-size: 12px; font-weight: 750; }
+.city-page .site-footer { align-items: baseline; gap: 8px 20px; flex-wrap: wrap; border-color: var(--line); }
+.city-page .site-footer p { margin: 0; }
+.city-page .site-footer p a { text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 980px) {
+  .city-page .wrap { width: calc(100% - 48px); }
+  .city-planner { gap: 24px; }
+  .planner-photo { min-height: 480px; }
+  .city-essentials { grid-template-columns: 1fr 1fr; }
+  .city-essentials .field:first-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 740px) {
+  .city-page .wrap { width: calc(100% - 36px); }
+  .city-page .site-header { min-height: 63px; gap: 16px; }
+  .city-planner { grid-template-columns: minmax(0, 1fr); }
+  .planner-photo { min-height: clamp(180px, 44vw, 325px); }
+  .planner-photo img { object-position: center 56%; }
+}
+
+@media (max-width: 420px) {
+  .city-page .wrap { width: calc(100% - 28px); }
+  .city-page .site-header { gap: 11px; }
+  #city-submit { width: 100%; }
+}
 .city-side{display:grid;gap:14px;min-width:0}
 .city-result .map-card{background:var(--white);border-radius:18px;overflow:hidden}
 .city-map{height:456px;min-height:250px;background:#eaf0e7;isolation:isolate}
@@ -21,9 +109,8 @@
 .city-visit details{font-size:13px;line-height:1.5;margin-top:8px}
 .city-visit summary{cursor:pointer;color:var(--green);font-weight:650}
 .city-error{color:#8c432e}
-@media(max-width:860px){.city-fields{grid-template-columns:repeat(3,minmax(0,1fr))}.city-map{height:385px}}
+@media(max-width:860px){.city-map{height:385px}}
 @media(max-width:680px){.city-result .plan-grid{grid-template-columns:1fr}.city-side{display:contents}.city-result .map-card{grid-row:1}.city-result .timeline{grid-row:2}.city-chat{grid-row:3}.city-map{height:285px}}
-@media(max-width:540px){.city-hero{min-height:310px;padding-bottom:82px}.city-hero h1{font-size:57px}.city-planner{margin-top:-48px}.city-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.city-visit{grid-template-columns:1fr}.stop-actions{justify-content:flex-start}}
 .city-result .chat-open{margin-left:auto;background:#f9ddc8;color:#57321e}
 .city-visit .place-summary,.city-visit .place-reason{font-size:14px;line-height:1.5}
