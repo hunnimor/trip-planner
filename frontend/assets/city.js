@@ -3,7 +3,6 @@ const form = byId("city-form");
 const result = byId("city-result");
 const submit = byId("city-submit");
 const settings = byId("city-settings");
-const modeSelect = byId("city-mode");
 const chat = byId("city-chat");
 const chatMessages = byId("city-chat-messages");
 const chatForm = byId("city-chat-form");

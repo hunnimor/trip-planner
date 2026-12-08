@@ -59,7 +59,7 @@
     <header class="dialog-heading"><h2>Настройки</h2><button type="button" class="icon-button" id="city-settings-close" aria-label="Закрыть настройки">×</button></header>
     <div class="tabs settings-tabs">
       <button class="pill" type="button" id="models-tab" aria-selected="true">Модели</button>
-      <button class="pill" type="button" id="experiments-tab" aria-selected="false">Режимы эксперимента</button>
+      <button class="pill" type="button" id="experiments-tab" aria-selected="false">Подбор маршрута</button>
     </div>
     <p id="model-status" class="muted" role="status"></p>
     <section id="models-panel">
@@ -97,12 +97,33 @@
       </form>
     </section>
     <form id="city-settings-form" hidden>
-      <p class="muted">Режим меняет поиск и проверку маршрута. Для вызовов агента используется активная модель.</p>
-      <label class="dialog-field">Способ подбора маршрута<select id="city-mode" name="mode">
-        <option value="+agents">Поиск и проверка агентами</option><option value="baseline">Базовый подбор</option>
-        <option value="+dict">Поиск по справочнику</option><option value="+rag">Гибридный поиск</option><option value="+ensemble">Два способа поиска и агенты</option>
-      </select></label>
-      <p id="mode-description" class="muted"></p>
+      <fieldset class="route-modes" aria-describedby="route-mode-note">
+        <legend>Как подбирать места</legend>
+        <label class="route-mode">
+          <input type="radio" name="mode" value="+agents" aria-labelledby="mode-agents-title" aria-describedby="mode-agents-note" checked>
+          <span><strong id="mode-agents-title">Подбор с агентом</strong><small id="mode-agents-note">Рекомендуем для поездок. Подбирает места под ваши интересы, оценивает готовый маршрут и при необходимости пробует заменить остановки.</small></span>
+        </label>
+        <fieldset class="route-modes route-experiments">
+          <legend>Для сравнения результатов</legend>
+          <label class="route-mode">
+            <input type="radio" name="mode" value="baseline" aria-labelledby="mode-basic-title" aria-describedby="mode-basic-note">
+            <span><strong id="mode-basic-title">Базовый подбор</strong><small id="mode-basic-note">Берёт места по порядку из каталога и составляет расписание.</small></span>
+          </label>
+          <label class="route-mode">
+            <input type="radio" name="mode" value="+dict" aria-labelledby="mode-dict-title" aria-describedby="mode-dict-note">
+            <span><strong id="mode-dict-title">Поиск по словам</strong><small id="mode-dict-note">Ищет слова из ваших пожеланий в названиях и описаниях мест.</small></span>
+          </label>
+          <label class="route-mode">
+            <input type="radio" name="mode" value="+rag" aria-labelledby="mode-rag-title" aria-describedby="mode-rag-note">
+            <span><strong id="mode-rag-title">Поиск по словам и сходству (RAG)</strong><small id="mode-rag-note">Находит похожие описания и учитывает места из похожих маршрутов.</small></span>
+          </label>
+          <label class="route-mode">
+            <input type="radio" name="mode" value="+ensemble" aria-labelledby="mode-ensemble-title" aria-describedby="mode-ensemble-note">
+            <span><strong id="mode-ensemble-title">Расширенный подбор с агентом</strong><small id="mode-ensemble-note">Добавляет несколько мест из отдельного поиска по словам, прежде чем агент оценит маршрут.</small></span>
+          </label>
+        </fieldset>
+      </fieldset>
+      <p id="route-mode-note" class="muted">Все режимы проверяют бюджет, часы работы мест и лимит ходьбы.</p>
       <button type="submit" class="primary">Сохранить режим</button>
     </form>
   </dialog>

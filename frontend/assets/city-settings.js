@@ -1,6 +1,7 @@
 const profiles = byId("connected-models");
 const profileForm = byId("model-profile");
 const preferencesForm = byId("city-settings-form");
+const routeModes = preferencesForm.elements.mode;
 const modelStatus = byId("model-status");
 const modelOptions = byId("provider-models");
 let connectedModels = [];
@@ -12,20 +13,11 @@ const providerNames = {
   custom: "OpenAI-совместимый API", ollama: "Ollama", huggingface: "Hugging Face",
 };
 
-const modeHelp = {
-  "+agents": "Обычный режим. Ищет места и похожие маршруты, затем проверяет план и при необходимости предлагает замены.",
-  baseline: "Контрольный режим. Берёт места в порядке каталога и проверяет, что они помещаются в расписание.",
-  "+dict": "Подбирает места по названиям и словам в каталоге. Подходит для сравнения с гибридным поиском.",
-  "+rag": "Объединяет поиск по словам и векторное сходство, учитывает похожие маршруты и проверяет ограничения.",
-  "+ensemble": "Объединяет кандидатов гибридного поиска и справочника, затем запускает проверку агентами.",
-};
-
 function loadModelSettings(data) {
   connectedModels = data.models;
   model = data.default_model;
   mode = data.mode || "+agents";
-  modeSelect.value = mode;
-  byId("mode-description").textContent = modeHelp[mode];
+  routeModes.value = mode;
   renderModels();
 }
 
@@ -81,9 +73,11 @@ async function restoreModelSettings(data) {
   if (!data.preferences_saved) {
     const previousModel = localStorage.getItem("tripai-model");
     const previousMode = localStorage.getItem("tripai-mode");
-    if (data.models.some((entry) => entry.id === previousModel) || modeHelp[previousMode]) {
-      const selected = data.models.some((entry) => entry.id === previousModel) ? previousModel : data.default_model;
-      const next = modeHelp[previousMode] ? previousMode : data.mode;
+    const hasModel = data.models.some((entry) => entry.id === previousModel);
+    const hasMode = Array.from(routeModes).some((option) => option.value === previousMode);
+    if (hasModel || hasMode) {
+      const selected = hasModel ? previousModel : data.default_model;
+      const next = hasMode ? previousMode : data.mode;
       try {
         await api("preferences", { model: selected, mode: next });
         data = { ...data, default_model: selected, mode: next };
@@ -197,12 +191,12 @@ function settingsTab(experiments) {
   if (!working) modelStatus.textContent = "";
 }
 
-modeSelect.addEventListener("change", () => { byId("mode-description").textContent = modeHelp[modeSelect.value]; });
 preferencesForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  const selectedMode = routeModes.value;
   withModelAction(async () => {
-    await api("preferences", { model, mode: modeSelect.value });
-    mode = modeSelect.value;
+    await api("preferences", { model, mode: selectedMode });
+    mode = selectedMode;
     return "Режим сохранён.";
   });
 });

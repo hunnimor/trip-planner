@@ -49,6 +49,15 @@
 .model-settings .dialog-heading{margin-bottom:8px}
 .settings-tabs{margin:13px 0}
 .model-settings form .primary{width:auto;margin:0}
+.route-modes{min-width:0;margin:0;padding:0;border:0}
+.route-modes legend{padding:0;margin-bottom:8px;font-weight:700}
+.route-experiments{margin-top:18px}
+.route-experiments legend{font-size:14px;color:var(--muted)}
+.route-mode{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:10px;padding:10px 12px;border-radius:12px;cursor:pointer}
+.route-mode:has(input:checked){background:#e6ece2}
+.route-mode input{margin:4px 0 0;accent-color:#173d33}
+.route-mode strong,.route-mode small{display:block}
+.route-mode small{margin-top:3px;color:var(--muted);line-height:1.4}
 .connected-models{display:grid;gap:8px}
 .model-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;border-radius:15px;background:#f0f0e9;padding:12px 14px}
 .model-card-info{display:grid;gap:3px;overflow-wrap:anywhere}
