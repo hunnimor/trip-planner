@@ -6,12 +6,15 @@ const settings = byId("city-settings");
 const chat = byId("city-chat");
 const chatMessages = byId("city-chat-messages");
 const chatForm = byId("city-chat-form");
+const planner = byId("city-planner");
+const tripNav = byId("workspace-trip");
 let model = "";
 let mode = "+agents";
 let map;
 let activePlan;
 let activeDay = 0;
 let chatState;
+let viewRequest = 0;
 
 function node(tag, text = "", klass = "") {
   const item = document.createElement(tag);
@@ -37,25 +40,25 @@ async function api(path, payload, method = payload === undefined ? "GET" : "POST
   return data;
 }
 
-function show(...children) {
+function show(view, ...children) {
   if (map) {
     map.remove();
     map = undefined;
   }
+  document.body.dataset.view = view;
+  planner.hidden = view !== "edit";
+  chat.hidden = view !== "route";
+  tripNav.hidden = view !== "route";
+  byId("city-history").setAttribute("aria-current", view === "history" ? "page" : "false");
+  byId("city-new-trip").setAttribute("aria-current", view === "edit" ? "page" : "false");
   result.replaceChildren(...children);
-  result.hidden = false;
+  result.hidden = !children.length;
 }
 
 const money = (value) => value.toLocaleString("ru-RU") + " ¥";
 const time = (value) => [Math.floor(value / 60), value % 60].map((part) => String(part).padStart(2, "0")).join(":");
 const minutes = (value) => value < 60 ? value + " мин." : Math.floor(value / 60) + " ч " + value % 60 + " мин.";
 const placeName = (visit) => visit.copy?.name || visit.place.name;
-const cityPhotoAlt = {
-  Shanghai: "Павильоны сада Юйюань в Шанхае",
-  Nanjing: "Сад Чжанъюань в Нанкине",
-  Suzhou: "Сад скромного чиновника в Сучжоу",
-  Hangzhou: "Павильон под ивами в Ханчжоу",
-};
 
 function mapDay(day, target, caption) {
   if (map) map.remove();
@@ -91,33 +94,32 @@ function render(plan, selectedDay = 0, scroll = true) {
   activeDay = selectedDay;
   const title = node("h2", plan.city_name + " на " + plan.request.days + " дня");
   const heading = node("header", "", "route-heading");
-  const headingText = node("div", "", "route-heading-text");
-  headingText.append(title, node("p", "Пеший маршрут по городу"));
-  const photoAlt = cityPhotoAlt[plan.request.city];
-  if (photoAlt) {
-    const photo = node("img", "", "route-photo");
-    photo.alt = photoAlt;
-    photo.src = "/assets/cities/" + plan.request.city.toLowerCase() + ".webp";
-    heading.append(photo);
-  }
-  heading.append(headingText);
+  heading.append(title);
   const summary = node("dl", "", "city-summary");
-  for (const [label, value] of [["Бюджет", money(plan.request.budget)], ["Смета на всех", money(plan.total)],
-    ["Начало дня", time(plan.start_after)], ["Лимит ходьбы в день", minutes(plan.max_walk)]]) {
+  for (const [label, value] of [["Бюджет", money(plan.request.budget)], ["Смета", money(plan.total)]]) {
     const metric = node("div");
     metric.append(node("dt", label), node("dd", value));
     summary.append(metric);
   }
-  heading.append(summary);
+  heading.append(summary, node("p", "Пешком · с " + time(plan.start_after) + " · до " + minutes(plan.max_walk) + " в день", "route-description"));
   const tabs = node("div", "", "tabs");
+  const sidebarDays = node("div", "", "workspace-days");
   for (const [index, day] of plan.days.entries()) {
     const tab = button("День " + day.number, () => {
       render(plan, index, false);
       result.querySelectorAll(".tabs button")[index].focus({ preventScroll: true });
     });
-    tab.setAttribute("aria-selected", String(index === selectedDay));
+    tab.setAttribute("aria-pressed", String(index === selectedDay));
     tabs.append(tab);
+    const link = button("День " + day.number, () => {
+      render(plan, index, false);
+      tripNav.querySelectorAll("button")[index].focus({ preventScroll: true });
+      result.scrollIntoView({ block: "start" });
+    }, "nav-link");
+    link.setAttribute("aria-current", index === selectedDay ? "true" : "false");
+    sidebarDays.append(link);
   }
+  tripNav.replaceChildren(node("strong", title.textContent, "workspace-trip-title"), sidebarDays);
   const chatLink = node("a", "К чату ↓", "chat-open");
   chatLink.href = "#city-chat";
   const mapLink = node("a", "К карте ↓", "map-open");
@@ -136,7 +138,7 @@ function render(plan, selectedDay = 0, scroll = true) {
   }
   const day = plan.days[selectedDay];
   const timeline = node("article", "", "timeline");
-  timeline.append(tabs, node("h3", "Расписание"), node("p", money(day.cost) + " за день · " + minutes(day.walk_minutes) + " пешком" +
+  timeline.append(tabs, node("h3", "План на день " + day.number), node("p", money(day.cost) + " за день · " + minutes(day.walk_minutes) + " пешком" +
     ((day.routing || plan.routing) !== "osrm" ? " по оценке" : ""), "muted timeline-summary"));
   const stops = node("ol", "", "city-stops");
   for (const [index, visit] of day.visits.entries()) {
@@ -148,13 +150,17 @@ function render(plan, selectedDay = 0, scroll = true) {
     const end = node("time", time(visit.ends), "stop-end");
     start.dateTime = time(visit.starts);
     end.dateTime = time(visit.ends);
-    timing.append(marker, start, node("span", "до "), end);
-    const details = node("div", "", "stop-content");
-    details.append(node("h4", placeName(visit)));
+    timing.append(start, node("span", "до "), end);
+    const details = node("details", "", "stop-content");
+    const label = node("summary", "", "stop-label");
+    const stopCopy = node("span", "", "stop-copy");
+    stopCopy.append(node("strong", placeName(visit)), node("span", visit.copy?.summary ||
+      (visit.place.kind === "restaurant" ? "Ресторан" : "Достопримечательность"), "stop-description"));
+    label.append(marker, stopCopy);
+    details.append(label);
     const price = money(visit.cost) + " на всех · " + (visit.place.kind === "restaurant" ? "ориентир по чеку" : "вход по каталогу");
     const walk = visit.walk_minutes ? " · " + minutes(visit.walk_minutes) + " пешком от предыдущей остановки" : "";
     details.append(node("p", price + walk, "muted stop-meta"));
-    if (visit.copy?.summary) details.append(node("p", visit.copy.summary, "place-summary"));
     if (visit.copy?.reason) {
       const reason = node("p", "", "place-reason");
       reason.append(node("span", "Почему в маршруте"), document.createTextNode(visit.copy.reason));
@@ -189,8 +195,8 @@ function render(plan, selectedDay = 0, scroll = true) {
         const updated = await api("plans/" + plan.id + "/revise", { place_id: visit.place.id, action });
         if (updated.status === "unsatisfied") {
           status.textContent = updated.message;
-        } else {
-          render(updated, selectedDay, false);
+        } else if (!chat.hidden && activePlan.id === plan.id) {
+          render(updated, activeDay, false);
           result.querySelector(".timeline h3").setAttribute("tabindex", "-1");
           result.querySelector(".timeline h3").focus({ preventScroll: true });
         }
@@ -218,29 +224,26 @@ function render(plan, selectedDay = 0, scroll = true) {
   target.setAttribute("aria-label", "Карта пешего маршрута");
   const caption = node("p", "", "muted city-map-caption");
   mapCard.append(node("h3", "Карта маршрута"), target, caption);
-  const grid = node("div", "", "plan-grid");
-  const aside = node("div", "", "city-side");
-  const chatWasVisible = chat.isConnected && !chat.hidden;
-  const chatScroll = chatMessages.scrollTop;
-  aside.append(mapCard, chat);
-  chat.hidden = false;
-  grid.append(timeline, aside);
+  const chatWasVisible = !chat.hidden;
   const log = node("details", "", "log-box");
   const entries = node("ul");
   for (const entry of plan.reasoning_log) entries.append(node("li", entry.agent + " · " + entry.summary));
   log.append(node("summary", "Как проверяли маршрут"), entries);
   const notes = node("p", "TripTailor · Справочные цены и часы. Пешее время рассчитано между остановками; до первой и после последней точки добираетесь самостоятельно.", "muted");
-  show(heading, status, grid, ...(plan.errors || []).map((error) => node("p", error, "city-error")),
+  show("route", heading, status, timeline, mapCard, ...(plan.errors || []).map((error) => node("p", error, "city-error")),
     ...(plan.assessment ? [node("p", plan.assessment, "assessment")] : []), notes, log);
   if (chatState?.planId !== plan.id) loadChat(plan);
-  else if (chatWasVisible) chatMessages.scrollTop = chatScroll;
-  else renderChat(chatState);
+  else if (!chatWasVisible) renderChat(chatState);
   mapDay(day, target, caption);
-  if (scroll) result.scrollIntoView({ behavior: "smooth" });
+  if (scroll) {
+    byId("city-main").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
 }
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const request = ++viewRequest;
   const fields = new FormData(form);
   const payload = Object.fromEntries(fields);
   for (const key of ["days", "guests", "budget", "max_walk"]) payload[key] = Number(payload[key]);
@@ -248,13 +251,14 @@ form.addEventListener("submit", async (event) => {
   payload.start_after = hours * 60 + mins;
   submit.disabled = true;
   submit.textContent = "Подбираем места…";
-  show(node("p", "Сверяем бюджет, часы работы и пешие переходы.", "message"));
+  show("edit", node("p", "Сверяем бюджет, часы работы и пешие переходы.", "message"));
   try {
     const data = await api("plans", { ...payload, model, mode });
-    if (data.status === "unsatisfied") show(node("p", data.message, "message"));
+    if (request !== viewRequest) return;
+    if (data.status === "unsatisfied") show("edit", node("p", data.message, "message"));
     else render(data);
   } catch (error) {
-    show(node("p", error.message, "message error"));
+    if (request === viewRequest) show("edit", node("p", error.message, "message error"));
   } finally {
     submit.disabled = false;
     submit.textContent = "Собрать маршрут →";
@@ -264,7 +268,7 @@ form.addEventListener("submit", async (event) => {
 byId("planner-options").addEventListener("invalid", () => { byId("planner-options").open = true; }, true);
 
 function renderChat(state, status = "") {
-  if (state !== chatState || !chat.isConnected) return;
+  if (state !== chatState || chat.hidden) return;
   chatForm.querySelector("button").disabled = state.busy;
   chatMessages.replaceChildren();
   if (!state.entries.length) {
@@ -328,7 +332,7 @@ async function decide(entry, decision) {
   try {
     const response = await api("plans/" + state.planId + "/chat/" + entry.id, { decision });
     entry.decision = response.decision;
-    if (response.plan && state === chatState && chat.isConnected) render(response.plan, activeDay, false);
+    if (response.plan && state === chatState && !chat.hidden) render(response.plan, activeDay, false);
   } catch (error) {
     errorMessage = error.message;
   } finally {
@@ -358,16 +362,26 @@ chatForm.addEventListener("submit", async (event) => {
 });
 
 byId("city-history").addEventListener("click", async () => {
+  const request = ++viewRequest;
+  show("history", node("p", "Загружаем поездки…", "message"));
   try {
     const plans = await api("plans");
+    if (request !== viewRequest) return;
     const list = node("div", "", "history-list");
     for (const plan of plans) list.append(button(plan.city_name + " · " + plan.request.days + " дня · " + money(plan.total), () => render(plan), "history-item"));
     if (!plans.length) list.append(node("p", "Ваши маршруты появятся здесь.", "muted"));
-    show(node("h2", "Мои маршруты"), list);
+    show("history", node("h2", "Мои поездки"), list);
     result.scrollIntoView({ behavior: "smooth" });
   } catch (error) {
-    show(node("p", error.message, "message error"));
+    if (request === viewRequest) show("history", node("p", error.message, "message error"));
   }
+});
+
+byId("city-new-trip").addEventListener("click", () => {
+  viewRequest++;
+  show("edit");
+  planner.scrollIntoView({ block: "start" });
+  form.elements.city.focus({ preventScroll: true });
 });
 
 async function init() {
