@@ -85,7 +85,7 @@ async def chat_answer(message, plan, model, catalog, llm, routing, recent):
     if action not in {"replace", "remove", "replan"}:
         return russian_text(intent.get("reply"), 900) or "Уточни, пожалуйста, что изменить.", None
 
-    patch = {"model": plan["model"], "start_after": plan["start_after"], "max_walk": plan["max_walk"]}
+    patch = {"model": model.id, "start_after": plan["start_after"], "max_walk": plan["max_walk"]}
     if action in {"replace", "remove"}:
         stop = intent.get("stop")
         if type(stop) is not int or not 1 <= stop <= len(stops):

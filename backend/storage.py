@@ -8,6 +8,8 @@ class Store:
     def __init__(self, path: Path) -> None:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch(mode=0o600, exist_ok=True)
+        path.chmod(0o600)
         with self.connect() as db:
             db.executescript("""
                 PRAGMA journal_mode=WAL;
@@ -30,6 +32,17 @@ class Store:
                 );
                 CREATE INDEX IF NOT EXISTS city_chat_thread ON city_chat (session, thread);
                 CREATE TABLE IF NOT EXISTS city_translations (place_id TEXT PRIMARY KEY, description TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS city_models (
+                    session TEXT NOT NULL, model_id TEXT NOT NULL, payload TEXT NOT NULL,
+                    PRIMARY KEY(session, model_id)
+                );
+                CREATE TABLE IF NOT EXISTS city_model_checks (
+                    session TEXT NOT NULL, model_id TEXT NOT NULL, fingerprint TEXT NOT NULL, payload TEXT NOT NULL,
+                    PRIMARY KEY(session, model_id)
+                );
+                CREATE TABLE IF NOT EXISTS city_preferences (
+                    session TEXT PRIMARY KEY, model_id TEXT NOT NULL, mode TEXT NOT NULL
+                );
             """)
 
     def connect(self) -> sqlite3.Connection:
@@ -127,3 +140,43 @@ class Store:
     def save_translation(self, key, description):
         with self.connect() as db:
             db.execute("INSERT OR IGNORE INTO city_translations VALUES(?, ?)", (key, description))
+
+    def city_models(self, session):
+        with self.connect() as db:
+            rows = db.execute("SELECT model_id, payload FROM city_models WHERE session=? ORDER BY rowid", (session,)).fetchall()
+        return {model_id: json.loads(payload) for model_id, payload in rows}
+
+    def save_city_model(self, session, model_id, payload, fingerprint, check):
+        with self.connect() as db:
+            db.execute("INSERT INTO city_models VALUES(?, ?, ?) ON CONFLICT(session, model_id) DO UPDATE SET payload=excluded.payload",
+                       (session, model_id, json.dumps(payload)))
+            self._write_model_check(db, session, model_id, fingerprint, check)
+
+    def city_model_checks(self, session):
+        with self.connect() as db:
+            rows = db.execute("SELECT model_id, fingerprint, payload FROM city_model_checks WHERE session=?", (session,)).fetchall()
+        return {model_id: (fingerprint, json.loads(payload)) for model_id, fingerprint, payload in rows}
+
+    @staticmethod
+    def _write_model_check(db, session, model_id, fingerprint, check):
+        db.execute("INSERT INTO city_model_checks VALUES(?, ?, ?, ?) ON CONFLICT(session, model_id) DO UPDATE "
+                   "SET fingerprint=excluded.fingerprint, payload=excluded.payload",
+                   (session, model_id, fingerprint, json.dumps(check)))
+
+    def record_city_model_check(self, session, model_id, fingerprint, check):
+        with self.connect() as db:
+            self._write_model_check(db, session, model_id, fingerprint, check)
+
+    def remove_city_model(self, session, model_id):
+        with self.connect() as db:
+            db.execute("DELETE FROM city_models WHERE session=? AND model_id=?", (session, model_id))
+            db.execute("DELETE FROM city_model_checks WHERE session=? AND model_id=?", (session, model_id))
+
+    def city_preferences(self, session):
+        with self.connect() as db:
+            return db.execute("SELECT model_id, mode FROM city_preferences WHERE session=?", (session,)).fetchone()
+
+    def save_city_preferences(self, session, model_id, mode):
+        with self.connect() as db:
+            db.execute("INSERT INTO city_preferences VALUES(?, ?, ?) ON CONFLICT(session) DO UPDATE "
+                       "SET model_id=excluded.model_id, mode=excluded.mode", (session, model_id, mode))

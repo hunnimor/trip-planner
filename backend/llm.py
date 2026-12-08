@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import lru_cache
 from time import monotonic
@@ -23,11 +23,21 @@ class Model:
     provider: str
     name: str
     base_url: str = ""
-    key: str = ""
+    key: str = field(default="", repr=False)
+    temperature: float | None = 0.2
+    top_p: float | None = None
+    max_tokens: int = 1200
+    token_limit_field: str = "max_tokens"
+    timeout: float = 65
+    json_mode: bool = True
 
     @property
     def available(self) -> bool:
-        return self.provider in {"local", "ollama", "huggingface"} or bool(self.key)
+        return self.provider in {"local", "ollama", "huggingface", "custom"} or bool(self.key)
+
+    @property
+    def headers(self):
+        return {"Authorization": f"Bearer {self.key}"} if self.key else {}
 
 
 def models() -> dict[str, Model]:
@@ -67,9 +77,9 @@ class LLM:
         self.client = client
         self.store = store
 
-    async def json(self, model: Model, request_id: str, agent: str, system: str, payload: dict) -> dict:
+    async def json(self, model: Model, request_id: str, agent: str, system: str, payload: dict, *, attempts=2) -> dict:
         text = json.dumps(payload, ensure_ascii=False)
-        for attempt in range(2):
+        for attempt in range(attempts):
             start = monotonic()
             content = ""
             usage = None
@@ -81,31 +91,42 @@ class LLM:
                     params = {
                         "model": model.name,
                         "messages": [{"role": "system", "content": system}, {"role": "user", "content": text}],
-                        "response_format": {"type": "json_object"},
-                        "max_tokens": 1200,
-                        "temperature": 0.2,
                     }
+                    if model.json_mode:
+                        params["response_format"] = {"type": "json_object"}
+                    if model.token_limit_field:
+                        params[model.token_limit_field] = model.max_tokens
+                    if model.temperature is not None:
+                        params["temperature"] = model.temperature
+                    if model.top_p is not None:
+                        params["top_p"] = model.top_p
                     if model.provider == "deepseek":
                         params["thinking"] = {"type": "disabled"}
                     response = await self.client.post(
                         f"{model.base_url}/chat/completions",
-                        headers={"Authorization": f"Bearer {model.key}"} if model.key else {},
-                        json=params,
+                        headers=model.headers, json=params,
+                        timeout=httpx.Timeout(model.timeout, connect=min(10, model.timeout)),
                     )
                     response.raise_for_status()
                     result = response.json()
                     usage = (result.get("usage") or {}).get("total_tokens")
                     content = result["choices"][0]["message"]["content"] or ""
-                value = json.loads(content)
+                clean = content.strip()
+                if clean.startswith("```") and clean.endswith("```"):
+                    clean = clean.partition("\n")[2][:-3].strip()
+                value = json.loads(clean)
                 if not isinstance(value, dict):
                     raise ValueError("Expected JSON object")
                 outcome = "success"
                 return value
             except httpx.HTTPStatusError as error:
-                if error.response.status_code not in {408, 429, 500, 502, 503, 504} or attempt:
+                if error.response.status_code not in {408, 429, 500, 502, 503, 504} or attempt + 1 == attempts:
                     raise ProviderError(f"Провайдер вернул HTTP {error.response.status_code}.") from error
+            except httpx.TimeoutException as error:
+                if attempt + 1 == attempts:
+                    raise ProviderError("Модель не ответила за заданное время.") from error
             except (httpx.RequestError, ValueError, KeyError, IndexError, TypeError, ImportError, RuntimeError) as error:
-                if attempt:
+                if attempt + 1 == attempts:
                     raise ProviderError("Модель недоступна или вернула некорректный JSON.") from error
             finally:
                 self.store.log_call({

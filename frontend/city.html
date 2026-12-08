@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/assets/city.css">
   <script defer src="/assets/vendor/leaflet/leaflet.js"></script>
   <script defer src="/assets/city.js"></script>
+  <script defer src="/assets/city-settings.js"></script>
 </head>
 <body class="city-page">
   <header class="site-header wrap">
@@ -44,22 +45,65 @@
           <label class="prompt-field"><span>Что хочется увидеть?</span><textarea name="prompt" rows="2" maxlength="1500" placeholder="Люблю тихие сады и старую архитектуру. Хочу попробовать местную кухню."></textarea></label>
           <button class="primary" id="city-submit" type="submit" disabled>Собрать маршрут ↗</button>
         </div>
-        <p id="city-data" class="data-note" role="status">Загружаем каталог TripTailor…</p>
+        <div class="form-footer">
+          <p id="city-data" class="data-note" role="status">Загружаем каталог TripTailor…</p>
+          <p id="active-model-label" class="data-note"></p>
+        </div>
       </form>
     </section>
 
     <section id="city-result" class="dynamic city-result" aria-live="polite" hidden></section>
   </main>
   <footer class="wrap site-footer"><span>TripAI</span><a href="/docs">Документация API ↗</a></footer>
-  <dialog id="city-settings">
+  <dialog id="city-settings" class="model-settings">
     <header class="dialog-heading"><h2>Настройки</h2><button type="button" class="icon-button" id="city-settings-close" aria-label="Закрыть настройки">×</button></header>
-    <form id="city-settings-form">
-      <label class="dialog-field">Модель<select id="city-model" name="model"></select></label>
-      <label class="dialog-field">Режим работы<select id="city-mode" name="mode">
-        <option value="+agents">Гибридный поиск и агенты</option><option value="baseline">Базовый подбор</option>
-        <option value="+dict">Со справочником</option><option value="+rag">Гибридный поиск</option><option value="+ensemble">Ансамбль методов и агенты</option>
+    <div class="tabs settings-tabs">
+      <button class="pill" type="button" id="models-tab" aria-selected="true">Модели</button>
+      <button class="pill" type="button" id="experiments-tab" aria-selected="false">Режимы эксперимента</button>
+    </div>
+    <p id="model-status" class="muted" role="status"></p>
+    <section id="models-panel">
+      <div id="connected-models" class="connected-models"></div>
+      <form id="model-profile" class="model-profile">
+        <h3 id="model-profile-title">Подключить модель</h3>
+        <div id="model-endpoint" class="model-fields">
+          <label class="dialog-field">Базовый URL API<input type="url" name="base_url" value="https://api.openai.com/v1" required></label>
+          <label class="dialog-field">API-ключ<input type="password" name="api_key" autocomplete="off" placeholder="Ключ провайдера"></label>
+          <label class="dialog-field">Идентификатор модели<input name="name" list="provider-models" required maxlength="220" placeholder="Например, gpt-4.1-mini"></label>
+          <label class="dialog-field">Название в списке<input name="title" maxlength="100" placeholder="Необязательно"></label>
+          <datalist id="provider-models"></datalist>
+          <button class="pill" id="discover-models" type="button">Загрузить список у провайдера</button>
+        </div>
+        <details id="model-parameters">
+          <summary>Параметры модели</summary>
+          <div class="model-fields">
+            <label class="dialog-field">Температура<input name="temperature" type="number" min="0" max="2" step="0.01" value="0.2" placeholder="По умолчанию"></label>
+            <label class="dialog-field">Top‑p<input name="top_p" type="number" min="0.01" max="1" step="0.01" placeholder="По умолчанию"></label>
+            <label class="dialog-field">Лимит токенов<input name="max_tokens" type="number" min="64" max="32000" value="1200" required></label>
+            <label class="dialog-field">Таймаут, сек.<input name="timeout" type="number" min="5" max="120" value="40" required></label>
+            <label class="dialog-field">Поле лимита<select name="token_limit_field">
+              <option value="max_completion_tokens">max_completion_tokens</option>
+              <option value="max_tokens">max_tokens</option>
+              <option value="">По умолчанию у провайдера</option>
+            </select></label>
+            <label class="model-check"><input type="checkbox" name="json_mode" checked> Запрашивать JSON через API</label>
+          </div>
+          <p class="muted">Пустые температура и Top‑p оставляют настройки провайдера. Если API не принимает JSON-режим, отключите этот флажок.</p>
+        </details>
+        <div class="review-row">
+          <button type="submit" class="primary" id="model-profile-submit">Проверить и подключить</button>
+          <button type="button" class="pill" id="model-profile-cancel" hidden>Отмена</button>
+        </div>
+      </form>
+    </section>
+    <form id="city-settings-form" hidden>
+      <p class="muted">Режим меняет поиск и проверку маршрута. Для вызовов агента используется активная модель.</p>
+      <label class="dialog-field">Способ подбора маршрута<select id="city-mode" name="mode">
+        <option value="+agents">Поиск и проверка агентами</option><option value="baseline">Базовый подбор</option>
+        <option value="+dict">Поиск по справочнику</option><option value="+rag">Гибридный поиск</option><option value="+ensemble">Два способа поиска и агенты</option>
       </select></label>
-      <button type="submit" class="primary">Сохранить</button>
+      <p id="mode-description" class="muted"></p>
+      <button type="submit" class="primary">Сохранить режим</button>
     </form>
   </dialog>
   <dialog id="city-chat" class="city-chat">

@@ -3,7 +3,6 @@ const form = byId("city-form");
 const result = byId("city-result");
 const submit = byId("city-submit");
 const settings = byId("city-settings");
-const modelSelect = byId("city-model");
 const modeSelect = byId("city-mode");
 const chat = byId("city-chat");
 const chatMessages = byId("city-chat-messages");
@@ -30,10 +29,11 @@ function button(text, handler, klass = "pill") {
   return item;
 }
 
-async function api(path, payload) {
-  const response = await fetch("/api/v1/city/" + path, payload === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+async function api(path, payload, method = payload === undefined ? "GET" : "POST") {
+  const response = await fetch("/api/v1/city/" + path, {
+    method, ...(payload === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
   });
+  if (response.status === 204) return;
   const data = await response.json();
   if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Проверьте параметры маршрута.");
   return data;
@@ -317,28 +317,12 @@ byId("city-history").addEventListener("click", async () => {
     show(node("p", error.message, "message error"));
   }
 });
-byId("city-settings-open").onclick = () => settings.showModal();
-byId("city-settings-close").onclick = () => settings.close();
-byId("city-settings-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  model = modelSelect.value;
-  mode = modeSelect.value;
-  localStorage.setItem("tripai-model", model);
-  localStorage.setItem("tripai-mode", mode);
-  settings.close();
-});
 
 async function init() {
   try {
     const data = await api("settings");
     for (const city of data.cities) form.elements.city.add(new Option(city.name, city.id));
-    for (const choice of data.models.filter((item) => item.available)) modelSelect.add(new Option(choice.name, choice.id));
-    modelSelect.value = localStorage.getItem("tripai-model") || data.default_model;
-    if (!modelSelect.value) modelSelect.value = data.default_model;
-    model = modelSelect.value;
-    modeSelect.value = localStorage.getItem("tripai-mode") || "+agents";
-    if (!modeSelect.value) modeSelect.value = "+agents";
-    mode = modeSelect.value;
+    await restoreModelSettings(data);
     submit.disabled = !data.records;
     byId("city-data").textContent = data.records
       ? "TripTailor · " + data.records.toLocaleString("ru-RU") + " мест в четырёх городах. Смета включает посещения и выбранные рестораны."
@@ -348,4 +332,4 @@ async function init() {
   }
 }
 
-init();
+window.addEventListener("DOMContentLoaded", init);
