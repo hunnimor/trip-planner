@@ -2,7 +2,8 @@
 .city-hero h1{font-size:clamp(60px,8vw,110px);line-height:.89}
 .city-planner{margin-top:-74px}
 .city-fields{display:grid;grid-template-columns:1.25fr 1fr .68fr 1.18fr 1fr 1.2fr;gap:8px}
-.city-result .map-card{background:var(--white);border-radius:18px;overflow:hidden;position:sticky;top:14px}
+.city-side{display:grid;gap:14px;min-width:0}
+.city-result .map-card{background:var(--white);border-radius:18px;overflow:hidden}
 .city-map{height:456px;min-height:250px;background:#eaf0e7;isolation:isolate}
 .city-map-caption{padding:0 14px}
 .city-pin{display:grid;place-items:center;background:var(--green);border:2px solid white;color:white;border-radius:50%;font-weight:750;font-size:13px;box-shadow:0 2px 7px #20372a44}
@@ -21,7 +22,7 @@
 .city-visit summary{cursor:pointer;color:var(--green);font-weight:650}
 .city-error{color:#8c432e}
 @media(max-width:860px){.city-fields{grid-template-columns:repeat(3,minmax(0,1fr))}.city-map{height:385px}}
-@media(max-width:680px){.city-result .plan-grid{grid-template-columns:1fr}.city-result .map-card{grid-row:1;position:static}.city-map{height:285px}}
+@media(max-width:680px){.city-result .plan-grid{grid-template-columns:1fr}.city-side{display:contents}.city-result .map-card{grid-row:1}.city-result .timeline{grid-row:2}.city-chat{grid-row:3}.city-map{height:285px}}
 @media(max-width:540px){.city-hero{min-height:310px;padding-bottom:82px}.city-hero h1{font-size:57px}.city-planner{margin-top:-48px}.city-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.city-visit{grid-template-columns:1fr}.stop-actions{justify-content:flex-start}}
 .city-result .chat-open{margin-left:auto;background:#f9ddc8;color:#57321e}
@@ -29,11 +30,9 @@
 .city-visit .place-reason{margin-top:8px;color:var(--green)}
 .place-reason span{display:block;font-weight:750;font-size:11px;margin-bottom:1px}
 .place-details p{white-space:pre-line}
-.city-chat{width:min(700px,calc(100% - 28px));max-height:calc(100dvh - 32px);padding:20px}
-.city-chat .dialog-heading{margin-bottom:12px}
-.city-chat .dialog-heading h2{font-size:clamp(33px,6vw,47px)}
-.city-chat .dialog-heading p{margin:4px 0}
-.chat-messages{max-height:min(50dvh,460px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:3px 4px 12px;scrollbar-width:thin}
+.city-chat{min-width:0;background:var(--white);border-radius:18px;padding:16px;scroll-margin-top:16px}
+.city-chat h3{margin:0 0 10px;font-size:19px}
+.chat-messages{max-height:min(50dvh,380px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:3px 4px 12px;scrollbar-width:thin}
 .chat-messages>p{margin:0}
 .chat-user,.chat-agent{max-width:90%;border-radius:13px;padding:8px 12px;font-size:14px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
 .chat-user{align-self:flex-end;background:#173d33;color:#fffefa}

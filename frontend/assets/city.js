@@ -12,8 +12,7 @@ let mode = "+agents";
 let map;
 let activePlan;
 let activeDay = 0;
-let chatEntries = [];
-let chatBusy = false;
+let chatState;
 
 function node(tag, text = "", klass = "") {
   const item = document.createElement(tag);
@@ -95,7 +94,9 @@ function render(plan, selectedDay = 0, scroll = true) {
     tab.setAttribute("aria-selected", String(index === selectedDay));
     tabs.append(tab);
   }
-  tabs.append(button("Обсудить с агентом ↗", openChat, "pill chat-open"));
+  const chatLink = node("a", "К чату ↓", "pill chat-open");
+  chatLink.href = "#city-chat";
+  tabs.append(chatLink);
   const status = node("p", "", "muted");
   status.setAttribute("role", "status");
   if (plan.revision) {
@@ -178,7 +179,12 @@ function render(plan, selectedDay = 0, scroll = true) {
   const caption = node("p", "", "muted city-map-caption");
   mapCard.append(target, caption);
   const grid = node("div", "", "plan-grid");
-  grid.append(timeline, mapCard);
+  const aside = node("div", "", "city-side");
+  const chatWasVisible = chat.isConnected && !chat.hidden;
+  const chatScroll = chatMessages.scrollTop;
+  aside.append(mapCard, chat);
+  chat.hidden = false;
+  grid.append(timeline, aside);
   const log = node("details", "", "log-box");
   const entries = node("ul");
   for (const entry of plan.reasoning_log) entries.append(node("li", entry.agent + " · " + entry.summary));
@@ -186,6 +192,9 @@ function render(plan, selectedDay = 0, scroll = true) {
   const notes = node("p", "TripTailor · Справочные цены и часы. Пешее время рассчитано между остановками; до первой и после последней точки добираетесь самостоятельно.", "muted");
   show(title, summary, tabs, status, grid, ...(plan.errors || []).map((error) => node("p", error, "city-error")),
     ...(plan.assessment ? [node("p", plan.assessment, "assessment")] : []), notes, log);
+  if (chatState?.planId !== plan.id) loadChat(plan);
+  else if (chatWasVisible) chatMessages.scrollTop = chatScroll;
+  else renderChat(chatState);
   mapDay(day, target, caption);
   if (scroll) result.scrollIntoView({ behavior: "smooth" });
 }
@@ -212,18 +221,18 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-function renderChat(status = "") {
-  byId("city-chat-route").textContent = activePlan.city_name + " · " + activePlan.request.days + " дня";
-  chatForm.querySelector("button").disabled = chatBusy;
+function renderChat(state, status = "") {
+  if (state !== chatState || !chat.isConnected) return;
+  chatForm.querySelector("button").disabled = state.busy;
   chatMessages.replaceChildren();
-  if (!chatEntries.length) {
+  if (!state.entries.length) {
     chatMessages.append(node("p", "Спроси, почему выбрали место, или напиши, что изменить. Правка вступит в силу после твоего подтверждения.", "chat-agent"));
   }
-  for (const entry of chatEntries) {
+  for (const entry of state.entries) {
     chatMessages.append(node("p", entry.message, "chat-user"), node("p", entry.reply, "chat-agent"));
     if (!entry.proposal) continue;
     const proposal = node("section", "", "chat-proposal");
-    if (entry.decision || entry.base_plan !== activePlan.id) {
+    if (entry.decision || entry.base_plan !== state.planId) {
       const labels = { accepted: "Правка применена", rejected: "Правка отклонена" };
       proposal.append(node("strong", labels[entry.decision] || "Предложение к предыдущей версии"));
     } else {
@@ -239,7 +248,7 @@ function renderChat(status = "") {
       const controls = node("div", "", "review-row");
       for (const [label, decision, style] of [["Применить", "accepted", "primary"], ["Отклонить", "rejected", "pill"]]) {
         const control = button(label, () => decide(entry, decision), style);
-        control.disabled = chatBusy;
+        control.disabled = state.busy;
         controls.append(control);
       }
       proposal.append(controls);
@@ -250,58 +259,59 @@ function renderChat(status = "") {
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
-async function openChat() {
-  chatEntries = [];
-  chatBusy = true;
-  chat.showModal();
-  renderChat("Загружаем историю…");
-  const planId = activePlan.id;
+async function loadChat(plan) {
+  const thread = plan.thread_id || plan.id;
+  const sameThread = thread === chatState?.thread;
+  const state = { planId: plan.id, thread, entries: sameThread ? chatState.entries : [], busy: true };
+  chatState = state;
+  if (!sameThread) chatForm.elements.message.value = "";
+  renderChat(state, "Загружаем историю…");
   let errorMessage = "";
   try {
-    chatEntries = await api("plans/" + planId + "/chat");
+    state.entries = await api("plans/" + state.planId + "/chat");
   } catch (error) {
     errorMessage = error.message;
   } finally {
-    chatBusy = false;
-    renderChat(errorMessage);
+    state.busy = false;
+    renderChat(state, errorMessage);
   }
 }
 
 async function decide(entry, decision) {
-  if (chatBusy) return;
-  const planId = activePlan.id;
-  chatBusy = true;
-  renderChat();
+  const state = chatState;
+  if (!state || state.busy) return;
+  state.busy = true;
+  renderChat(state);
   let errorMessage = "";
   try {
-    const response = await api("plans/" + planId + "/chat/" + entry.id, { decision });
+    const response = await api("plans/" + state.planId + "/chat/" + entry.id, { decision });
     entry.decision = response.decision;
-    if (response.plan && activePlan.id === planId) render(response.plan, activeDay, false);
+    if (response.plan && state === chatState && chat.isConnected) render(response.plan, activeDay, false);
   } catch (error) {
     errorMessage = error.message;
   } finally {
-    chatBusy = false;
-    renderChat(errorMessage);
+    state.busy = false;
+    renderChat(state, errorMessage);
   }
 }
 
-byId("city-chat-close").onclick = () => chat.close();
 chatForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const field = chatForm.elements.message;
   const message = field.value.trim();
-  if (chatBusy || !message) return;
-  chatBusy = true;
-  renderChat("Агент готовит ответ…");
+  const state = chatState;
+  if (!state || state.busy || !message) return;
+  state.busy = true;
+  renderChat(state, "Агент готовит ответ…");
   let errorMessage = "";
   try {
-    chatEntries.push(await api("plans/" + activePlan.id + "/chat", { message }));
-    field.value = "";
+    state.entries.push(await api("plans/" + state.planId + "/chat", { message }));
+    if (state === chatState && field.value.trim() === message) field.value = "";
   } catch (error) {
     errorMessage = error.message;
   } finally {
-    chatBusy = false;
-    renderChat(errorMessage);
+    state.busy = false;
+    renderChat(state, errorMessage);
   }
 });
 

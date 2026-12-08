@@ -106,16 +106,13 @@
       <button type="submit" class="primary">Сохранить режим</button>
     </form>
   </dialog>
-  <dialog id="city-chat" class="city-chat">
-    <header class="dialog-heading">
-      <div><h2>Чат с агентом</h2><p id="city-chat-route" class="muted"></p></div>
-      <button type="button" class="icon-button" id="city-chat-close" aria-label="Закрыть чат">×</button>
-    </header>
+  <section id="city-chat" class="city-chat" aria-labelledby="city-chat-title" hidden>
+    <h3 id="city-chat-title">Чат с агентом</h3>
     <div id="city-chat-messages" class="chat-messages" aria-live="polite"></div>
     <form id="city-chat-form" class="chat-form">
       <label class="prompt-field"><span>Сообщение агенту</span><textarea name="message" rows="2" maxlength="600" required placeholder="Например, замени место 2 в день 1."></textarea></label>
       <button type="submit" class="primary">Отправить</button>
     </form>
-  </dialog>
+  </section>
 </body>
 </html>
