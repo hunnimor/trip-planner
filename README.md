@@ -12,7 +12,7 @@ poetry run python -m scripts.import_triptailor ~/Downloads/data.7z
 poetry run uvicorn backend.main:app --host 127.0.0.1 --port 8028
 ```
 
-Откройте [TripAI](http://127.0.0.1:8028/). Документация API доступна на `/docs`. Для Docker выполните импорт на хосте и запустите `docker compose -f infrastructure/docker-compose.yml up --build`. Compose публикует порт 8000.
+Откройте [TripAI](http://127.0.0.1:8028/). Документация API доступна на `/docs`. Для Docker выполните импорт на хосте и запустите `docker compose -f infrastructure/docker-compose.yml up --build`. Nginx в Compose публикует порт 8028.
 
 ## Данные, модели и карта
 
@@ -22,13 +22,13 @@ TripTailor даёт карточки мест, справочные цены, ч
 
 Переменные окружения для встроенных подключений описаны в `.env.example`. Доступны DeepSeek, OpenAI-совместимые API, Ollama и Hugging Face Transformers. Для Transformers установите `poetry install -E huggingface`. Во вкладке **Настройки → Подбор маршрута** рядом с каждым режимом описано, как он выбирает места. Для обычной поездки рекомендован «Подбор с агентом».
 
-Гибридный поиск объединяет BM25 и символьные векторы. Для семантических эмбеддингов установите `poetry install -E semantic` и задайте `TRIPAI_EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. При использовании Qdrant укажите `QDRANT_URL`. Для соответствующего профиля Compose задайте `POETRY_EXTRAS=semantic` и `QDRANT_URL=http://qdrant:6333`.
+Гибридный поиск объединяет BM25 и символьные векторы. Для семантических эмбеддингов установите `poetry install -E semantic` и задайте `TRIPAI_EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. При использовании Qdrant укажите `QDRANT_URL`. Compose включает семантический поиск и Qdrant по умолчанию. Модель эмбеддингов можно изменить через `TRIPAI_COMPOSE_EMBEDDING_MODEL`.
 
 ## Проверка
 
 ```sh
 poetry run pytest
-poetry run python -m scripts.evaluate_city --sizes 20 50 100
+poetry run python -m scripts.run_eval --sizes 20 50 100
 ```
 
 Прогон сравнивает пять режимов на одних и тех же тестовых запросах. Для выбора модели используйте `--models`, для семантического поиска — `--embedding-model`. Результаты по умолчанию сохраняются в `data/local/city-eval.json`. Методика и результаты первого прогона описаны в [документации городского TripAI](docs/city-mvp.md). Архив прежнего интерфейса с междугородними маршрутами доступен по `/classic`.
@@ -36,3 +36,14 @@ poetry run python -m scripts.evaluate_city --sizes 20 50 100
 ## Журнал изменений
 
 Изменения интерфейса, способы проверки и версии для отката записываем в [журнал разработки](docs/development-log.md). Обновляйте его вместе с изменениями пользовательских сценариев, алгоритмов или настроек. Команды запуска и проверки поддерживаем в README.
+
+## Учебные сценарии
+
+- `/evaluation` запускает оценку на 20, 50 и 100 запросах, показывает прогресс, таблицу метрик и историю.
+- `/review` открывает регистрацию, журнал, пакетную загрузку маршрутов и инструменты редактора. Пакетный файл — массив объектов `CityRequest` или объект с ключом `requests`.
+- Роли выдаются зарегистрированным пользователям. Локально используйте `poetry run python -m scripts.create_admin user@example.org --role editor`, в Compose — `docker compose -f infrastructure/docker-compose.yml exec app python -m scripts.create_admin user@example.org`.
+- Администратор может искать, редактировать и импортировать каталог. JSON содержит массив объектов с ключами `id`, `kind` и `data`. CSV использует те же три колонки, а значение `data` содержит JSON.
+- Запуск всего стека после установки зависимостей и подготовки архива — `./scripts/start_course.sh ~/Downloads/data.7z`. Nginx доступен на `127.0.0.1:8028`, порт меняется через `TRIPAI_PORT`. Для постоянных сессий укажите `TRIPAI_JWT_SECRET` в `.env`.
+- Для сравнения реальных моделей из CLI задайте их IDs через `--models`. Для эмбеддингов и Qdrant передайте `--embedding-model` и `--qdrant-url`. Прогон фиксирует число успешных и ошибочных вызовов LLM.
+
+[Матрица требований](docs/requirements.md) · [Материалы защиты](docs/defense.md)

@@ -1,0 +1,25 @@
+{
+  "seed": 173,
+  "routing": "estimate",
+  "vector_backend": "local-feature-vectors",
+  "dataset_sha256": "3d1adf2c9ede39284cc85bb7359436bb9f4e8f5f2d4834bd6fb3f9606f9668a3",
+  "results": [
+    {
+      "model": "deepseek:deepseek-flash",
+      "mode": "+agents",
+      "sample_size": 20,
+      "evaluation_time": 72.311,
+      "llm_successes": 63,
+      "llm_failures": 0,
+      "timestamp": "2026-12-09T13:23:56.233149+00:00",
+      "usable": 1,
+      "within_budget": 1,
+      "hours_verified": 1,
+      "walk_feasible": 1,
+      "complete_days": 1,
+      "reference_precision": 0.14,
+      "reference_recall": 0.236,
+      "mean_walk_minutes_per_usable_trip": 104
+    }
+  ]
+}
