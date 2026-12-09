@@ -300,3 +300,36 @@
   .city-page .primary { transition: background-color .18s ease, transform .18s ease; }
   .city-page .primary:active:not(:disabled) { transform: translateY(1px); }
 }
+
+.loading-card { padding: clamp(16px, 3vw, 28px); background: var(--white); border-top: 2px solid var(--accent); }
+.loading-card .loading-status { font-size: 17px; }
+.loading-card .muted { margin-bottom: 0; }
+.loading-status { font-size: 13px; font-weight: 700; color: var(--accent); }
+.loading-status:empty { margin: 0; }
+.is-loading::before {
+  display: inline-block;
+  content: "";
+  width: .83em;
+  height: .83em;
+  margin-right: .55em;
+  border: .13em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -.04em;
+}
+.loading-skeleton { display: grid; gap: 9px; max-width: 540px; margin-top: 14px; }
+.loading-skeleton span { height: 9px; border-radius: 3px; background: var(--panel); }
+.loading-skeleton span:nth-child(3n + 1) { width: 84%; }
+.loading-skeleton span:nth-child(3n + 2) { width: 66%; }
+.place-details .loading-skeleton { margin: 7px 0 11px; }
+.city-visit.stop-pending { border-top-color: var(--accent); }
+.stop-progress.city-error, .loading-status.city-error { color: #9c3529; }
+.chat-messages .is-loading { color: var(--accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-loading::before { animation: tripai-spin .8s linear infinite; }
+  .loading-skeleton span { animation: tripai-placeholder 1.5s ease-in-out infinite alternate; }
+}
+
+@keyframes tripai-spin { to { transform: rotate(360deg); } }
+@keyframes tripai-placeholder { to { opacity: .55; } }

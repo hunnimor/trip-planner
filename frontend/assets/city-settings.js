@@ -42,26 +42,26 @@ function renderModels() {
     if (entry.id === model) {
       controls.append(node("span", "Активная", "model-active"));
     } else {
-      controls.append(button("Выбрать", () => withModelAction(async () => {
+      controls.append(button("Выбрать", (event) => withModelAction(async () => {
         await api("preferences", { model: entry.id, mode });
         model = entry.id;
         return "Активная модель · " + entry.name;
-      })));
+      }, "Меняем активную модель…", event.currentTarget)));
     }
     if (entry.provider !== "local") {
-      controls.append(button("Проверить", () => withModelAction(async () => {
+      controls.append(button("Проверить", (event) => withModelAction(async () => {
         entry.check = await api("models/check", { model: entry.id });
         return entry.check.detail;
-      }, "Отправляем пробный запрос…")));
+      }, "Отправляем пробный запрос…", event.currentTarget)));
     }
     if (entry.tunable) controls.append(button(entry.custom ? "Изменить" : "Параметры", () => editProfile(entry)));
     if (entry.custom) {
-      controls.append(button("Отключить", () => withModelAction(async () => {
+      controls.append(button("Отключить", (event) => withModelAction(async () => {
         await api("models/" + encodeURIComponent(entry.id), undefined, "DELETE");
         if (editing?.id === entry.id) resetProfile();
         loadModelSettings(await api("settings"));
         return "Подключение удалено.";
-      })));
+      }, "Удаляем подключение…", event.currentTarget)));
     }
     for (const control of controls.querySelectorAll("button")) control.disabled = working;
     card.append(main, controls);
@@ -89,13 +89,14 @@ async function restoreModelSettings(data) {
   loadModelSettings(data);
 }
 
-async function withModelAction(action, waiting = "Сохраняем настройки…") {
+async function withModelAction(action, waiting, trigger) {
   if (working) return;
   working = true;
-  modelStatus.textContent = waiting;
+  setProgress(modelStatus, waiting);
   modelStatus.classList.remove("city-error");
-  renderModels();
-  for (const control of settings.querySelectorAll('form button')) control.disabled = true;
+  trigger?.classList.add("is-loading");
+  const controls = [...settings.querySelectorAll("form button:enabled, .model-controls button:enabled")];
+  for (const control of controls) control.disabled = true;
   try {
     modelStatus.textContent = await action();
   } catch (error) {
@@ -103,8 +104,10 @@ async function withModelAction(action, waiting = "Сохраняем настр�
     modelStatus.classList.add("city-error");
   } finally {
     working = false;
+    modelStatus.classList.remove("is-loading");
+    trigger?.classList.remove("is-loading");
+    for (const control of controls) control.disabled = false;
     renderModels();
-    for (const control of settings.querySelectorAll('form button')) control.disabled = false;
   }
 }
 
@@ -149,7 +152,7 @@ function endpointValues(fields) {
   return { base_url: fields.base_url, ...(key ? { api_key: key } : {}) };
 }
 
-byId("discover-models").onclick = () => withModelAction(async () => {
+byId("discover-models").onclick = (event) => withModelAction(async () => {
   const fields = Object.fromEntries(new FormData(profileForm));
   const data = await api("models/discover", endpointValues(fields));
   modelOptions.replaceChildren(...data.models.map((id) => new Option(id, id)));
@@ -157,7 +160,7 @@ byId("discover-models").onclick = () => withModelAction(async () => {
   if (data.models.length === 1) profileForm.elements.name.value = data.models[0];
   return data.models.length ? "Получено моделей: " + data.models.length + ". Введи или выбери идентификатор в поле модели."
     : "Провайдер вернул пустой список. Идентификатор можно ввести вручную.";
-}, "Запрашиваем список моделей…");
+}, "Запрашиваем список моделей…", event.currentTarget);
 
 profileForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -180,7 +183,7 @@ profileForm.addEventListener("submit", (event) => {
     resetProfile();
     loadModelSettings(await api("settings"));
     return entry.name + " на связи · " + entry.check.latency_ms + " мс.";
-  }, "Проверяем модель пробным запросом…");
+  }, "Проверяем модель пробным запросом…", event.submitter);
 });
 
 function settingsTab(experiments) {
@@ -198,21 +201,18 @@ preferencesForm.addEventListener("submit", (event) => {
     await api("preferences", { model, mode: selectedMode });
     mode = selectedMode;
     return "Режим сохранён.";
-  });
+  }, "Сохраняем режим подбора…", event.submitter);
 });
 byId("model-profile-cancel").onclick = resetProfile;
 byId("models-tab").onclick = () => settingsTab(false);
 byId("experiments-tab").onclick = () => settingsTab(true);
-byId("city-settings-open").onclick = async () => {
+byId("city-settings-open").onclick = () => {
   settingsTab(false);
   settings.showModal();
-  if (!working) {
-    try {
-      loadModelSettings(await api("settings"));
-    } catch (error) {
-      modelStatus.textContent = error.message;
-    }
-  }
+  return withModelAction(async () => {
+    loadModelSettings(await api("settings"));
+    return "";
+  }, "Загружаем настройки…");
 };
 byId("city-settings-close").onclick = () => {
   profileForm.elements.api_key.value = "";

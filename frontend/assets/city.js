@@ -12,12 +12,41 @@ let map;
 let activePlan;
 let activeDay = 0;
 let chatState;
+let pendingRevision;
+let resultRequest = 0;
 
 function node(tag, text = "", klass = "") {
   const item = document.createElement(tag);
   item.textContent = text;
   item.className = klass;
   return item;
+}
+
+function setProgress(status, message = "") {
+  status.textContent = message;
+  status.classList.toggle("is-loading", Boolean(message));
+}
+
+function loadingStatus(message) {
+  const status = node("p", "", "loading-status");
+  status.setAttribute("role", "status");
+  setProgress(status, message);
+  return status;
+}
+
+function skeleton(lines) {
+  const placeholder = node("div", "", "loading-skeleton");
+  placeholder.setAttribute("aria-hidden", "true");
+  for (let line = 0; line < lines; line++) placeholder.append(node("span"));
+  return placeholder;
+}
+
+function loadingCard(title, detail, lines) {
+  const panel = node("section", "", "loading-card");
+  panel.append(loadingStatus(title));
+  if (detail) panel.append(node("p", detail, "muted"));
+  panel.append(skeleton(lines));
+  return panel;
 }
 
 function button(text, handler, klass = "pill") {
@@ -57,7 +86,7 @@ const cityPhotoAlt = {
   Hangzhou: "Павильон под ивами в Ханчжоу",
 };
 
-function mapDay(day, target, caption) {
+function mapDay(day, target, caption, progress) {
   if (map) map.remove();
   if (!window.L || !day.visits.length) {
     target.replaceChildren(node("p", day.visits.length ? "Карта недоступна. Расписание и места показаны рядом." : "На этот день нет остановок.", "city-map-caption"));
@@ -65,9 +94,15 @@ function mapDay(day, target, caption) {
     return;
   }
   map = L.map(target, { scrollWheelZoom: false });
+  let tilesLoaded = false;
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  }).addTo(map);
+  }).on("loading", () => setProgress(progress, "Загружаем карту…"))
+    .on("tileload", () => { tilesLoaded = true; })
+    .on("load", () => {
+      setProgress(progress);
+      if (!tilesLoaded) progress.textContent = "Подложка карты недоступна. Точки маршрута видны.";
+    }).addTo(map);
   if (day.geometry.length > 1) L.polyline(day.geometry, {
     color: getComputedStyle(target).getPropertyValue("--accent").trim(),
     weight: 5, opacity: 0.84, dashArray: day.geometry_source === "osrm" ? null : "6 9",
@@ -136,6 +171,8 @@ function render(plan, selectedDay = 0, scroll = true) {
   }
   const day = plan.days[selectedDay];
   const timeline = node("article", "", "timeline");
+  const revisionHint = loadingStatus("");
+  timeline.append(revisionHint);
   timeline.append(tabs, node("h3", "Расписание"), node("p", money(day.cost) + " за день · " + minutes(day.walk_minutes) + " пешком" +
     ((day.routing || plan.routing) !== "osrm" ? " по оценке" : ""), "muted timeline-summary"));
   const stops = node("ol", "", "city-stops");
@@ -168,7 +205,7 @@ function render(plan, selectedDay = 0, scroll = true) {
     description.addEventListener("toggle", async () => {
       if (!description.open || loaded) return;
       loaded = true;
-      full.replaceChildren(node("p", "Загружаем полное описание…", "muted"));
+      full.replaceChildren(loadingStatus("Готовим описание места…"), skeleton(2));
       try {
         const info = await api("plans/" + plan.id + "/place?place_id=" + encodeURIComponent(visit.place.id));
         full.replaceChildren(node("p", info.facts, "muted"));
@@ -180,44 +217,73 @@ function render(plan, selectedDay = 0, scroll = true) {
       }
     });
     details.append(description);
+    const actionStatus = loadingStatus("");
+    actionStatus.classList.add("stop-progress");
     async function revise(action) {
-      const controls = timeline.querySelectorAll(".stop-action");
-      controls.forEach((item) => { item.disabled = true; });
-      status.textContent = action === "replace" ? "Ищем замену для этого времени…" : "Перестраиваем маршрут…";
-      result.setAttribute("aria-busy", "true");
+      if (pendingRevision) return;
+      const operation = { planId: plan.id, placeId: visit.place.id, action,
+        message: action === "replace" ? "Ищем замену для этой остановки…" : "Убираем остановку и обновляем маршрут…" };
+      pendingRevision = operation;
+      syncRevision();
+      let errorMessage = "";
       try {
         const updated = await api("plans/" + plan.id + "/revise", { place_id: visit.place.id, action });
         if (updated.status === "unsatisfied") {
-          status.textContent = updated.message;
-        } else {
-          render(updated, selectedDay, false);
+          errorMessage = updated.message;
+        } else if (operation.planId === activePlan.id && chat.isConnected) {
+          render(updated, activeDay, false);
           result.querySelector(".timeline h3").setAttribute("tabindex", "-1");
           result.querySelector(".timeline h3").focus({ preventScroll: true });
         }
       } catch (error) {
-        status.textContent = error.message;
+        errorMessage = error.message;
       } finally {
-        controls.forEach((item) => { item.disabled = false; });
-        result.removeAttribute("aria-busy");
+        pendingRevision = undefined;
+        result.querySelector(".timeline")?.dispatchEvent(new Event("revisionchange"));
+        if (errorMessage && activePlan.id === operation.planId && chat.isConnected) {
+          const errorTarget = actionStatus.isConnected ? actionStatus : result.querySelector(".route-status");
+          errorTarget.textContent = errorMessage;
+          errorTarget.classList.add("city-error");
+        }
       }
     }
     const actions = node("div", "", "stop-actions");
     for (const [label, action] of [["Заменить", "replace"], ["Убрать", "remove"]]) {
       const control = button(label, () => revise(action), "stop-action");
       control.setAttribute("aria-label", label + " " + placeName(visit));
+      control.dataset.action = action;
       actions.append(control);
     }
-    details.append(actions);
+    details.append(actions, actionStatus);
+    card.dataset.place = visit.place.id;
     card.append(timing, details);
     stops.append(card);
   }
+  function syncRevision() {
+    const pending = pendingRevision?.planId === plan.id ? pendingRevision : undefined;
+    const activeCard = pending && Array.from(stops.children).find((card) => card.dataset.place === pending.placeId);
+    setProgress(revisionHint, pendingRevision && !activeCard ? pending?.message || "Ждём обновления другого маршрута…" : "");
+    for (const card of stops.children) {
+      const progress = card.querySelector(".stop-progress");
+      setProgress(progress, card === activeCard ? pending.message : "");
+      progress.classList.remove("city-error");
+      card.classList.toggle("stop-pending", card === activeCard);
+      for (const control of card.querySelectorAll(".stop-action")) {
+        control.disabled = Boolean(pendingRevision);
+        control.classList.toggle("is-loading", card === activeCard && control.dataset.action === pending.action);
+      }
+    }
+  }
+  timeline.addEventListener("revisionchange", syncRevision);
+  syncRevision();
   timeline.append(day.visits.length ? stops : node("p", "При заданных условиях на этот день не подобрались места.", "muted"));
   const mapCard = node("article", "", "map-card");
   mapCard.id = "city-route-map";
   const target = node("div", "", "city-map");
   target.setAttribute("aria-label", "Карта пешего маршрута");
   const caption = node("p", "", "muted city-map-caption");
-  mapCard.append(node("h3", "Карта маршрута"), target, caption);
+  const mapProgress = loadingStatus("");
+  mapCard.append(node("h3", "Карта маршрута"), target, mapProgress, caption);
   const grid = node("div", "", "plan-grid");
   const aside = node("div", "", "city-side");
   const chatWasVisible = chat.isConnected && !chat.hidden;
@@ -235,39 +301,45 @@ function render(plan, selectedDay = 0, scroll = true) {
   if (chatState?.planId !== plan.id) loadChat(plan);
   else if (chatWasVisible) chatMessages.scrollTop = chatScroll;
   else renderChat(chatState);
-  mapDay(day, target, caption);
+  mapDay(day, target, caption, mapProgress);
   if (scroll) result.scrollIntoView({ behavior: "smooth" });
 }
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (submit.disabled) return;
+  const request = ++resultRequest;
   const fields = new FormData(form);
   const payload = Object.fromEntries(fields);
   for (const key of ["days", "guests", "budget", "max_walk"]) payload[key] = Number(payload[key]);
   const [hours, mins] = payload.start_after.split(":").map(Number);
   payload.start_after = hours * 60 + mins;
   submit.disabled = true;
+  submit.classList.add("is-loading");
   submit.textContent = "Подбираем места…";
-  show(node("p", "Сверяем бюджет, часы работы и пешие переходы.", "message"));
+  show(loadingCard("Собираем маршрут…", "Подбираем места, сверяем бюджет и часы работы, рассчитываем пешие переходы.", 3));
+  result.scrollIntoView({ block: "nearest" });
   try {
     const data = await api("plans", { ...payload, model, mode });
+    if (request !== resultRequest) return;
     if (data.status === "unsatisfied") show(node("p", data.message, "message"));
     else render(data);
   } catch (error) {
-    show(node("p", error.message, "message error"));
+    if (request === resultRequest) show(node("p", error.message, "message error"));
   } finally {
     submit.disabled = false;
+    submit.classList.remove("is-loading");
     submit.textContent = "Собрать маршрут →";
   }
 });
 
 byId("planner-options").addEventListener("invalid", () => { byId("planner-options").open = true; }, true);
 
-function renderChat(state, status = "") {
+function renderChat(state, errorMessage = "") {
   if (state !== chatState || !chat.isConnected) return;
-  chatForm.querySelector("button").disabled = state.busy;
+  chatForm.querySelector("button").disabled = Boolean(state.pending);
   chatMessages.replaceChildren();
-  if (!state.entries.length) {
+  if (!state.entries.length && !state.pending) {
     chatMessages.append(node("p", "Спроси о маршруте или предложи правку. Изменения применяются после подтверждения.", "chat-agent"));
   }
   for (const entry of state.entries) {
@@ -290,39 +362,49 @@ function renderChat(state, status = "") {
       const controls = node("div", "", "review-row");
       for (const [label, decision, style] of [["Применить", "accepted", "primary"], ["Отклонить", "rejected", "pill"]]) {
         const control = button(label, () => decide(entry, decision), style);
-        control.disabled = state.busy;
+        control.disabled = Boolean(state.pending);
         controls.append(control);
       }
       proposal.append(controls);
     }
     chatMessages.append(proposal);
   }
-  if (status) chatMessages.append(node("p", status, "muted"));
+  if (state.sending) chatMessages.append(node("p", state.sending, "chat-user"));
+  if (state.pending) {
+    const progress = loadingStatus(state.pending);
+    progress.classList.add("chat-agent");
+    chatMessages.append(progress);
+  }
+  if (errorMessage) {
+    const error = node("p", errorMessage, "city-error");
+    error.setAttribute("role", "status");
+    chatMessages.append(error);
+  }
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
 async function loadChat(plan) {
   const thread = plan.thread_id || plan.id;
   const sameThread = thread === chatState?.thread;
-  const state = { planId: plan.id, thread, entries: sameThread ? chatState.entries : [], busy: true };
+  const state = { planId: plan.id, thread, entries: sameThread ? chatState.entries : [], pending: "Загружаем переписку…" };
   chatState = state;
   if (!sameThread) chatForm.elements.message.value = "";
-  renderChat(state, "Загружаем историю…");
+  renderChat(state);
   let errorMessage = "";
   try {
     state.entries = await api("plans/" + state.planId + "/chat");
   } catch (error) {
     errorMessage = error.message;
   } finally {
-    state.busy = false;
+    state.pending = "";
     renderChat(state, errorMessage);
   }
 }
 
 async function decide(entry, decision) {
   const state = chatState;
-  if (!state || state.busy) return;
-  state.busy = true;
+  if (!state || state.pending) return;
+  state.pending = decision === "accepted" ? "Применяем правку к маршруту…" : "Отклоняем правку…";
   renderChat(state);
   let errorMessage = "";
   try {
@@ -332,7 +414,7 @@ async function decide(entry, decision) {
   } catch (error) {
     errorMessage = error.message;
   } finally {
-    state.busy = false;
+    state.pending = "";
     renderChat(state, errorMessage);
   }
 }
@@ -342,46 +424,64 @@ chatForm.addEventListener("submit", async (event) => {
   const field = chatForm.elements.message;
   const message = field.value.trim();
   const state = chatState;
-  if (!state || state.busy || !message) return;
-  state.busy = true;
-  renderChat(state, "Агент готовит ответ…");
+  if (!state || state.pending || !message) return;
+  state.pending = "Агент готовит ответ…";
+  state.sending = message;
+  field.value = "";
+  renderChat(state);
   let errorMessage = "";
   try {
     state.entries.push(await api("plans/" + state.planId + "/chat", { message }));
-    if (state === chatState && field.value.trim() === message) field.value = "";
   } catch (error) {
+    if (state === chatState && !field.value) field.value = message;
     errorMessage = error.message;
   } finally {
-    state.busy = false;
+    state.pending = "";
+    state.sending = "";
     renderChat(state, errorMessage);
   }
 });
 
-byId("city-history").addEventListener("click", async () => {
+byId("city-history").addEventListener("click", async (event) => {
+  const request = ++resultRequest;
+  const historyButton = event.currentTarget;
+  historyButton.disabled = true;
+  historyButton.classList.add("is-loading");
+  show(loadingCard("Загружаем маршруты…", "", 2));
+  result.scrollIntoView({ block: "nearest" });
   try {
     const plans = await api("plans");
+    if (request !== resultRequest) return;
     const list = node("div", "", "history-list");
     for (const plan of plans) list.append(button(plan.city_name + " · " + plan.request.days + " дня · " + money(plan.total), () => render(plan), "history-item"));
     if (!plans.length) list.append(node("p", "Ваши маршруты появятся здесь.", "muted"));
     show(node("h2", "Мои маршруты"), list);
     result.scrollIntoView({ behavior: "smooth" });
   } catch (error) {
-    show(node("p", error.message, "message error"));
+    if (request === resultRequest) show(node("p", error.message, "message error"));
+  } finally {
+    historyButton.disabled = false;
+    historyButton.classList.remove("is-loading");
   }
 });
 
 async function init() {
+  const status = byId("city-data");
+  setProgress(status, "Загружаем каталог TripTailor…");
+  let message;
   try {
     const data = await api("settings");
     for (const city of data.cities) form.elements.city.add(new Option(city.name, city.id));
     await restoreModelSettings(data);
     submit.disabled = !data.records;
-    byId("city-data").textContent = data.records
+    message = data.records
       ? "В каталоге " + data.records.toLocaleString("ru-RU") + " мест. Смета включает входные билеты и выбранные рестораны."
       : "Каталог TripTailor нужно импортировать перед запуском. Команда есть в README.";
   } catch (error) {
-    byId("city-data").textContent = error.message;
+    message = error.message;
   }
+  setProgress(status);
+  status.textContent = message;
 }
 
 window.addEventListener("DOMContentLoaded", init);
