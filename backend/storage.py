@@ -19,6 +19,10 @@ class Store:
                 CREATE TABLE IF NOT EXISTS llm_calls (
                     id INTEGER PRIMARY KEY, request_id TEXT NOT NULL, payload TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS llm_cache (
+                    cache_key TEXT PRIMARY KEY, payload TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
                 CREATE TABLE IF NOT EXISTS feedback (
                     id INTEGER PRIMARY KEY, request_id TEXT NOT NULL, session TEXT NOT NULL,
                     status TEXT NOT NULL, notes TEXT NOT NULL, UNIQUE(request_id, session)
@@ -70,6 +74,27 @@ class Store:
         with self.connect() as db:
             rows = db.execute("SELECT payload FROM llm_calls WHERE request_id=? ORDER BY id", (request_id,)).fetchall()
         return [json.loads(row[0]) for row in rows]
+
+    def cached_llm(self, key):
+        with self.connect() as db:
+            row = db.execute("UPDATE llm_cache SET hits=hits+1 WHERE cache_key=? "
+                             "AND created_at>=datetime('now','-7 days') RETURNING payload", (key,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_llm_cache(self, key, payload):
+        with self.connect() as db:
+            db.execute("INSERT INTO llm_cache(cache_key, payload) VALUES (?, ?) "
+                       "ON CONFLICT(cache_key) DO UPDATE SET payload=excluded.payload, created_at=CURRENT_TIMESTAMP, hits=0",
+                       (key, json.dumps(payload)))
+
+    def cache_stats(self):
+        with self.connect() as db:
+            entries, hits = db.execute("SELECT count(*), coalesce(sum(hits),0) FROM llm_cache").fetchone()
+        return {"entries": entries, "hits": hits}
+
+    def prune_cache(self):
+        with self.connect() as db:
+            return db.execute("DELETE FROM llm_cache WHERE created_at<datetime('now','-7 days')").rowcount
 
     def feedback(self, request_id: str, session: str, status: str, notes: str) -> None:
         with self.connect() as db:

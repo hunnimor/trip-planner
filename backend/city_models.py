@@ -80,8 +80,11 @@ class TuneModel(BaseModel):
 
 
 def configured_models(request):
+    return models_for_profiles(request.app.state.city_store.city_models(request.state.session))
+
+
+def models_for_profiles(profiles):
     choices = models()
-    profiles = request.app.state.city_store.city_models(request.state.session)
     for model_id, payload in profiles.items():
         if model_id.startswith("custom:"):
             choices[model_id] = Model(id=model_id, provider="custom", **payload)
@@ -134,8 +137,8 @@ async def check_connection(request, model):
     else:
         try:
             result = await request.app.state.city_llm.json(
-                model, str(uuid4()), "Проверка модели", 'Верни только JSON {"ok":true}.',
-                {"check": "Верни объект JSON с полем ok со значением true."}, attempts=1,
+                model, str(uuid4()), "Проверка модели", "Repeat the input JSON object verbatim.",
+                {"ok": True}, attempts=1, use_cache=False,
             )
             if result.get("ok") is not True:
                 status, detail = "error", "Модель ответила, но формат проверки отличается от ожидаемого."

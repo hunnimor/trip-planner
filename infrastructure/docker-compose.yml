@@ -1,40 +1,116 @@
+x-runtime: &runtime
+  build:
+    context: ..
+    dockerfile: infrastructure/Dockerfile
+    args:
+      POETRY_EXTRAS: ${POETRY_EXTRAS:-worker semantic huggingface}
+  environment:
+    DATABASE_URL: postgresql+asyncpg://tripai:${POSTGRES_PASSWORD:-tripai-local}@db:5432/tripai
+    CELERY_BROKER_URL: redis://redis:6379/0
+    TRIPAI_JWT_SECRET: ${TRIPAI_JWT_SECRET:-}
+    DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+    OPENAI_COMPAT_BASE_URL: ${OPENAI_COMPAT_BASE_URL:-}
+    OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
+    OPENAI_COMPAT_MODELS: ${OPENAI_COMPAT_MODELS:-}
+    OLLAMA_BASE_URL: http://ollama:11434/v1
+    OLLAMA_MODELS: ${OLLAMA_MODELS:-qwen2.5:1.5b}
+    HF_MODELS: ${HF_MODELS:-HuggingFaceTB/SmolLM2-135M-Instruct}
+    HF_HOME: /tmp/huggingface
+    QDRANT_URL: http://qdrant:6333
+    CATALOG_PATH: /catalog/catalog.json
+    TRIPTAILOR_CATALOG: /catalog/triptailor/catalog.json
+    TRIPTAILOR_TEST: /catalog/triptailor/test.json
+    TRIPAI_OSRM_URL: ${TRIPAI_OSRM_URL-https://routing.openstreetmap.de/routed-foot}
+    TRIPAI_EMBEDDING_MODEL: ${TRIPAI_COMPOSE_EMBEDDING_MODEL-sentence-transformers/paraphrase-MiniLM-L3-v2}
+    TRIPAI_IMPORT_DB: "1"
+  volumes:
+    - ../data:/catalog:ro
+    - app-data:/app/data/local
+    - hf-data:/tmp/huggingface
 services:
-  app:
-    build:
-      context: ..
-      dockerfile: infrastructure/Dockerfile
-      args:
-        POETRY_EXTRAS: ${POETRY_EXTRAS:-}
-    ports:
-      - "127.0.0.1:8000:8000"
+  db:
+    image: postgres:16
     environment:
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
-      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
-      OPENAI_COMPAT_BASE_URL: ${OPENAI_COMPAT_BASE_URL:-}
-      OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
-      OPENAI_COMPAT_MODELS: ${OPENAI_COMPAT_MODELS:-}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
-      OLLAMA_MODELS: ${OLLAMA_MODELS:-}
-      HF_MODELS: ${HF_MODELS:-}
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
-      QDRANT_URL: ${QDRANT_URL:-}
-      CATALOG_PATH: /catalog/catalog.json
-      TRIPTAILOR_CATALOG: /catalog/triptailor/catalog.json
-      TRIPAI_OSRM_URL: ${TRIPAI_OSRM_URL-https://routing.openstreetmap.de/routed-foot}
-      TRIPAI_EMBEDDING_MODEL: ${TRIPAI_EMBEDDING_MODEL:-}
-    volumes:
-      - ../data:/catalog:ro
-      - app-data:/app/data/local
+      POSTGRES_USER: tripai
+      POSTGRES_DB: tripai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tripai-local}
+    volumes: [postgres-data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
+      test: [CMD-SHELL, pg_isready -U tripai -d tripai]
+      interval: 10s
+  redis:
+    image: redis:7
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
   qdrant:
     image: qdrant/qdrant:v1.13.6
-    profiles: ["semantic"]
-    volumes:
-      - qdrant-data:/qdrant/storage
+    volumes: [qdrant-data:/qdrant/storage]
+    healthcheck:
+      test: [CMD, bash, -ec, "exec 3<>/dev/tcp/127.0.0.1/6333; printf 'GET /readyz HTTP/1.0\r\n\r\n' >&3; read -r line <&3; [[ $$line == *' 200 '* ]]"]
+      interval: 10s
+  ollama:
+    image: ollama/ollama:0.23.0
+    volumes: [ollama-data:/root/.ollama]
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 15s
+  ollama-init:
+    image: ollama/ollama:0.23.0
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODELS: ${OLLAMA_MODELS:-qwen2.5:1.5b}
+    entrypoint: [/bin/sh, -ec, 'for model in $$(echo "$$OLLAMA_MODELS" | tr , " "); do ollama pull "$$model"; done']
+    depends_on:
+      ollama:
+        condition: service_healthy
+  app:
+    <<: *runtime
+    depends_on:
+      db:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+  worker:
+    <<: *runtime
+    command: [celery, -A, backend.worker, worker, --loglevel=INFO, --concurrency=1, --hostname=worker@%h]
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, 'celery -A backend.worker inspect ping -d worker@$$HOSTNAME']
+      interval: 30s
+  beat:
+    <<: *runtime
+    command: [celery, -A, backend.worker, beat, --loglevel=INFO, --pidfile=/tmp/beat.pid, --schedule=/tmp/celerybeat-schedule]
+    depends_on:
+      worker:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, 'test -s /tmp/beat.pid && kill -0 $$(cat /tmp/beat.pid)']
+      interval: 15s
+  nginx:
+    image: nginx:alpine
+    ports: ["127.0.0.1:${TRIPAI_PORT:-8028}:80"]
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1/health']
+      interval: 15s
 volumes:
   app-data:
+  postgres-data:
   qdrant-data:
+  hf-data:
+  ollama-data:

@@ -1,5 +1,7 @@
+import asyncio
 from contextlib import asynccontextmanager
 from hashlib import sha256
+import logging
 import os
 from pathlib import Path
 from typing import Literal
@@ -14,13 +16,18 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .batches import router as batch_router
 from .catalog import DESTINATION_NAMES, REGIONS, load_catalog
-from .city import CITY_NAMES, CityCatalog, CityRequest, city_plan, replace_city_stop
+from .city import CITY_NAMES, CityRequest, city_plan, replace_city_stop
 from .city_chat import chat_answer
 from .city_copy import full_place, place_facts, present_stops
 from .city_models import configured_models, describe_models, router as city_models_router, selected_preferences
 from .city_routing import CityRouting
+from .course_store import CourseStore, reasoning_logs, review_queue
+from .course_api import account_id, refresh_catalog, router as course_router
+from .evaluation_api import router as evaluation_router
 from .llm import LLM, ProviderError, models
+from .logging_setup import configure_logging
 from .models import TripRequest
 from .planner import plan_trip
 from .storage import Store
@@ -32,21 +39,38 @@ load_dotenv(ROOT / ".env")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.catalog = load_catalog(ROOT)
-    app.state.city_catalog = CityCatalog.load(Path(os.getenv("TRIPTAILOR_CATALOG", ROOT / "data/triptailor/catalog.json")))
-    if app.state.city_catalog and (encoder := os.getenv("TRIPAI_EMBEDDING_MODEL")):
-        app.state.city_catalog.enable_semantic(encoder, os.getenv("QDRANT_URL", ""))
-    app.state.store = Store(ROOT / "data/local/travel.sqlite3")
-    app.state.city_store = Store(ROOT / "data/local/tripai.sqlite3")
+    app.state.catalog_file = Path(os.getenv("TRIPTAILOR_CATALOG", ROOT / "data/triptailor/catalog.json"))
+    state = Path(os.getenv("TRIPAI_STATE_DIR", ROOT / "data/local"))
+    app.state.store = Store(state / "travel.sqlite3")
+    app.state.city_store = Store(state / "tripai.sqlite3")
+    configure_logging(app.state.city_store.path.parent)
+    app.state.course = CourseStore(app.state.city_store.path)
+    await app.state.course.initialize()
+    app.state.catalog_lock = asyncio.Lock()
+    app.state.catalog_imported = False
+    await refresh_catalog(app.state)
+    app.state.evaluation_cases = Path(os.getenv("TRIPTAILOR_TEST", ROOT / "data/triptailor/test.json"))
+    app.state.evaluation_tasks = set()
     async with httpx.AsyncClient(timeout=httpx.Timeout(65, connect=10), follow_redirects=False) as client:
-        app.state.llm = LLM(client, app.state.store)
-        app.state.city_llm = LLM(client, app.state.city_store)
+        app.state.llm = LLM(client, app.state.store, traces=app.state.course)
+        app.state.city_llm = LLM(client, app.state.city_store, traces=app.state.course)
         app.state.city_routing = CityRouting(client, os.getenv("TRIPAI_OSRM_URL", "https://routing.openstreetmap.de/routed-foot"))
-        yield
+        try:
+            yield
+        finally:
+            tasks = tuple(app.state.evaluation_tasks)
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            await app.state.course.engine.dispose()
 
 
 app = FastAPI(title="Маршрут", lifespan=lifespan)
 app.mount("/assets", StaticFiles(directory=ROOT / "frontend/assets"), name="assets")
 app.include_router(city_models_router)
+app.include_router(evaluation_router)
+app.include_router(course_router)
+app.include_router(batch_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -64,9 +88,12 @@ async def session_cookie(request: Request, call_next):
         session = str(UUID(existing)) if existing else None
     except ValueError:
         session = None
-    request.state.session = session or str(uuid4())
+    identity = account_id(request)
+    request.state.session = identity or session or str(uuid4())
     response = await call_next(request)
-    if session is None:
+    if request.url.path.startswith("/api/"):
+        logging.getLogger(__name__).info("%s %s %s", request.method, request.url.path, response.status_code)
+    if session is None and identity is None:
         response.set_cookie("travel_session", request.state.session, httponly=True, secure=request.url.scheme == "https",
                             samesite="strict", max_age=60 * 60 * 24 * 30)
     return response
@@ -79,6 +106,16 @@ def store(request: Request) -> Store:
 @app.get("/", response_class=FileResponse, include_in_schema=False)
 def home():
     return ROOT / "frontend/city.html"
+
+
+@app.get("/review", response_class=FileResponse, include_in_schema=False)
+def review_page():
+    return ROOT / "frontend/review.html"
+
+
+@app.get("/evaluation", response_class=FileResponse, include_in_schema=False)
+def evaluation_page():
+    return ROOT / "frontend/evaluation.html"
 
 
 @app.get("/classic", response_class=FileResponse, include_in_schema=False)
@@ -126,6 +163,14 @@ async def build_city_plan(request, payload, thread_id=None):
     if result.get("id"):
         result["thread_id"] = thread_id or result["id"]
         request.app.state.city_store.save(result["id"], request.state.session, result)
+        await request.app.state.course.insert(reasoning_logs, request_id=result["id"], payload=result["reasoning_log"])
+        if result["status"] == "review" or (result.get("critic_score") is not None and result["critic_score"] < 7):
+            await request.app.state.course.insert(review_queue, id=result["id"], state="pending", payload={
+                "city": payload.city, "query": payload.prompt or payload.city, "score": result.get("critic_score"),
+                "errors": result["errors"], "assessment": result["assessment"],
+                "places": [{"id": v["place"]["id"], "name": v["place"]["name"]}
+                           for day in result["days"] for v in day["visits"]],
+            })
     return result
 
 

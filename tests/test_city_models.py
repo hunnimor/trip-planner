@@ -31,7 +31,7 @@ def test_connect_check_choose_and_edit_custom_model(monkeypatch, tmp_path):
         received.append(params)
         if params["model"] == "missing":
             return httpx.Response(404)
-        text = {"ok": True} if "Верни только JSON" in params["messages"][0]["content"] else {}
+        text = {"ok": True} if json.loads(params["messages"][1]["content"]) == {"ok": True} else {}
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(text)}}]})
 
     with TestClient(app) as client:

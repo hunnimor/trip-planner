@@ -12,6 +12,11 @@ uvicorn = ">=0.35,<1"
 httpx = "^0.28"
 python-dotenv = "^1.1"
 pydantic = "^2.11"
+sqlalchemy = {version = "^2.0", extras = ["asyncio"]}
+aiosqlite = ">=0.20,<1"
+asyncpg = ">=0.29,<1"
+bcrypt = ">=4,<6"
+pyjwt = "^2.8"
 celery = {version = "^5.5", extras = ["redis"], optional = true}
 sentence-transformers = {version = "^5.1", optional = true}
 transformers = {version = ">=4.52,<5", optional = true}
@@ -27,6 +32,8 @@ import = ["datasets"]
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8.4,<10"
 pytest-cov = "^6.2"
+pytest-asyncio = ">=0.24,<2"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"

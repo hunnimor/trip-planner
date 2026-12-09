@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Оценка маршрутов — TripAI</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/city.css">
+  <link rel="stylesheet" href="/assets/course.css">
+  <script defer src="/assets/evaluation.js"></script>
+</head>
+<body class="city-page">
+  <header class="site-header wrap"><a class="brand" href="/">TripAI</a><nav><a href="/">Планировщик</a><a href="/review">Редактура</a></nav></header>
+  <main class="wrap course">
+    <header class="course-heading"><h1>Оценка маршрутов</h1><p>Сравните модели и режимы на одной контрольной выборке TripTailor.</p></header>
+    <form class="course-controls" id="evaluation-form">
+      <fieldset><legend>Модели</legend><div id="evaluation-models">Загружаем модели…</div></fieldset>
+      <fieldset><legend>Режимы</legend>
+        <label><input type="checkbox" name="mode" value="baseline" checked> Базовый</label>
+        <label><input type="checkbox" name="mode" value="+dict"> Справочник</label>
+        <label><input type="checkbox" name="mode" value="+rag" checked> Гибридный поиск</label>
+        <label><input type="checkbox" name="mode" value="+agents" checked> С агентами</label>
+        <label><input type="checkbox" name="mode" value="+ensemble"> Ансамбль</label>
+      </fieldset>
+      <fieldset><legend>Размер выборки</legend>
+        <label><input type="checkbox" name="size" value="20" checked> 20 запросов</label>
+        <label><input type="checkbox" name="size" value="50"> 50 запросов</label>
+        <label><input type="checkbox" name="size" value="100"> 100 запросов</label>
+      </fieldset>
+      <button type="submit" class="primary" disabled>Запустить оценку</button>
+    </form>
+    <p id="evaluation-status" role="status"></p>
+    <progress id="evaluation-progress" hidden aria-label="Обработано маршрутов"></progress>
+    <section aria-labelledby="results-title" id="evaluation-results" hidden>
+      <h2 id="results-title">Результаты</h2>
+      <p>Часы работы и время ходьбы проверяются по данным каталога. Полнота отражает совпадение остановок с эталоном.</p>
+      <div id="evaluation-table" class="table-scroll"></div>
+    </section>
+    <section aria-labelledby="history-title"><h2 id="history-title">История</h2><ul id="evaluation-history"></ul></section>
+  </main>
+</body>
+</html>

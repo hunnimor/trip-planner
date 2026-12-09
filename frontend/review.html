@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Редактура маршрутов — TripAI</title>
+  <link rel="stylesheet" href="/assets/styles.css"><link rel="stylesheet" href="/assets/city.css">
+  <link rel="stylesheet" href="/assets/course.css"><script defer src="/assets/course.js"></script>
+</head>
+<body class="city-page">
+  <header class="site-header wrap"><a class="brand" href="/">TripAI</a><nav><a href="/">Планировщик</a><a href="/evaluation">Оценка</a></nav></header>
+  <main class="wrap course">
+    <header class="course-heading"><h1>Редактура маршрутов</h1><p>Проверенные примеры пополняют базу знаний TripAI.</p></header>
+    <p id="course-status" role="status"></p>
+    <form class="stack" id="account-form" hidden>
+      <label>Почта<input name="email" type="email" maxlength="254" required autocomplete="username"></label>
+      <label>Пароль<input name="password" type="password" minlength="8" maxlength="72" required autocomplete="current-password"></label>
+      <div><button class="primary" value="login">Войти</button> <button class="pill" value="register">Зарегистрироваться</button></div>
+    </form>
+    <p id="account" hidden><span id="account-name"></span> <button class="pill" id="logout">Выйти</button></p>
+    <section aria-labelledby="batch-title"><h2 id="batch-title">Пакет маршрутов</h2>
+      <form class="stack" id="batch-form">
+        <label>Файл JSON со списком запросов<input type="file" name="file" accept=".json" required></label>
+        <button class="primary">Обработать пакет</button>
+      </form>
+      <ul id="batch-results"></ul>
+    </section>
+    <section aria-labelledby="logs-title"><h2 id="logs-title">Журнал маршрута</h2>
+      <form id="log-form" class="stack"><label>Маршрут<select name="plan" required></select></label>
+        <button class="pill">Открыть журнал</button>
+      </form>
+      <ol id="route-log"></ol>
+    </section>
+    <section id="review" hidden aria-labelledby="review-title"><h2 id="review-title">На проверке</h2><div id="review-queue"></div></section>
+    <section id="catalog" hidden aria-labelledby="catalog-title"><h2 id="catalog-title">Каталог и база знаний</h2>
+      <form class="stack" id="catalog-form">
+        <label>Раздел<select name="kind"><option value="place">Места</option><option value="example">Примеры</option></select></label>
+        <label>Название или ID<input name="search" type="search"></label>
+        <button class="pill">Найти записи</button>
+      </form>
+      <ul id="catalog-results"></ul>
+      <form class="stack" id="catalog-edit">
+        <label>Одна запись или массив записей в формате JSON<textarea name="record" rows="8" required spellcheck="false"></textarea></label>
+        <label>Импорт JSON или CSV<input type="file" accept=".json,.csv" id="catalog-file"></label>
+        <div><button class="primary">Сохранить записи</button> <button type="button" id="catalog-remove" class="pill">Удалить открытую запись</button></div>
+      </form>
+    </section>
+    <section id="operations" hidden aria-labelledby="operations-title"><h2 id="operations-title">Сервисы и кэш</h2>
+      <button id="monitoring" class="pill">Проверить состояние</button>
+      <button id="reindex" class="pill">Переиндексировать каталог</button>
+      <pre id="monitoring-output"></pre>
+    </section>
+  </main>
+</body>
+</html>
