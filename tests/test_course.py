@@ -60,15 +60,14 @@ def test_evaluation_lifecycle_and_isolation(course_client):
     assert client.get(path).status_code == 404
 
 
-def test_editor_access_and_feedback_becomes_retrievable(course_client):
+def test_user_review_and_feedback_becomes_retrievable(course_client):
     client = course_client
     assert client.get("/api/v1/hitl").status_code == 401
     body = {"email": "editor@example.test", "password": "test-password"}
     assert client.post("/api/v1/auth/register", json=body).status_code == 201
-    assert client.get("/api/v1/hitl").status_code == 403
-    account = client.get("/api/v1/auth/me").json()
+    assert client.get("/api/v1/auth/me").json()["role"] == "user"
+    assert client.get("/api/v1/hitl").json() == []
     from functools import partial
-    client.portal.call(partial(app.state.course.update, users, users.c.id == account["id"], role="admin"))
 
     from backend.db.course import review_queue
     review_id = "5ed9ba3a-a7bd-4ca6-9f73-a34f3dd13c56"
@@ -81,6 +80,9 @@ def test_editor_access_and_feedback_becomes_retrievable(course_client):
     assert client.get("/api/v1/hitl").json() == []
     plan = client.post("/api/v1/city/plans", json={"city": "Shanghai", "prompt": "art galleries", "model": "local"})
     assert plan.json()["examples"] == [review_id + ":0"]
+    assert client.get("/api/v1/admin/catalog").status_code == 403
+    account = client.get("/api/v1/auth/me").json()
+    client.portal.call(partial(app.state.course.update, users, users.c.id == account["id"], role="admin"))
     imported = client.post("/api/v1/admin/catalog/import", json=[
         {"id": "editor-example", "kind": "example",
          "data": {"city": "Shanghai", "query": "art spaces", "places": ["site-2"]}}

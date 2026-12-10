@@ -149,13 +149,13 @@ async def refresh_catalog(app):
 
 @router.get("/hitl")
 async def list_review(request: Request):
-    await require_role(request, "editor", "admin")
+    await require_role(request)
     return await request.app.state.course.list(review_queue, review_queue.c.state == "pending")
 
 
 @router.post("/hitl/{item_id}")
 async def decide_review(request: Request, item_id: UUID, body: Decision):
-    await require_role(request, "editor", "admin")
+    await require_role(request)
     app = request.app.state
     key = str(item_id)
     async with app.catalog_lock:

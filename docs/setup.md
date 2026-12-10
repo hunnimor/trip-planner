@@ -55,7 +55,7 @@ poetry run python -m scripts.run_eval --sizes 20 50 100
 - Если пропал DeepSeek, убедитесь, что задан `DEEPSEEK_API_KEY` и при запуске Compose передан `--env-file .env`. После изменения ключа повторите команду `up -d`.
 - Если Docker долго готовится, проверьте лог `app`. Построение семантических индексов занимает несколько минут. Число потоков CPU регулируется через `TRIPAI_CPU_THREADS`, по умолчанию два.
 - Для остановки используйте `docker compose --env-file .env -f infrastructure/docker-compose.yml down`. Данные сохраняются в именованных Docker-томах.
-- Чтобы назначить редактора, зарегистрируйте пользователя через интерфейс, затем выполните `docker compose --env-file .env -f infrastructure/docker-compose.yml exec app python -m scripts.create_admin user@example.org --role editor`. Кабинет находится на `/review`.
+- На `/review` любой зарегистрированный пользователь может проверить очередь маршрутов. Управление каталогом и мониторинг доступны администратору.
 
 ## Перенос старого состояния из SQLite
 

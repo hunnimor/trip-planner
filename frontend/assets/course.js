@@ -84,7 +84,7 @@ async function refresh() {
   byId("account-form").hidden = Boolean(user);
   byId("account").hidden = !user;
   byId("account-name").textContent = user ? user.email + " · " + user.role : "";
-  byId("review").hidden = !["admin", "editor"].includes(user?.role);
+  byId("review").hidden = !user;
   byId("catalog").hidden = byId("operations").hidden = user?.role !== "admin";
   if (!byId("review").hidden) await loadQueue();
   await refreshPlans();
