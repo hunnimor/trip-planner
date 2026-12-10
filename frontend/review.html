@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/assets/styles.css"><link rel="stylesheet" href="/assets/city.css">
   <link rel="stylesheet" href="/assets/course.css"><script defer src="/assets/course.js"></script>
 </head>
-<body class="city-page">
+<body class="city-page review-page">
   <a class="skip-planner" href="#review">К очереди проверки</a>
   <header class="site-header wrap"><a class="brand" href="/">TripAI</a><nav aria-label="Навигация"><a class="nav-link" href="/">Планировщик</a><a class="nav-link" href="/evaluation">Оценка</a></nav></header>
   <main class="wrap course">
@@ -22,6 +22,7 @@
           <div class="review-sidebar-heading">
             <h2 id="review-title">На проверке</h2><span id="review-count"></span>
           </div>
+          <label class="review-picker">Выбрать пример<select id="review-select"></select></label>
           <ul id="review-queue"></ul>
         </aside>
         <div class="review-panel">

@@ -23,6 +23,8 @@
 .course .nav-link { overflow-wrap: anywhere; text-align: left; }
 body:has(.course) .site-header nav { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-left: auto; }
 
+.review-page .site-header { max-width: 1120px; }
+.review-picker { display: none; }
 .review-heading { margin-block: 36px 24px; }
 .review-heading p { max-width: 64ch; color: var(--muted); }
 .review-workspace {
@@ -52,7 +54,7 @@ body:has(.course) .site-header nav { display: flex; flex-wrap: wrap; gap: 10px 1
 .review-item { display: grid; gap: 14px; }
 .review-item :is(h2, h3, p, ul) { margin: 0; overflow-wrap: anywhere; }
 .review-item h3, .review-item legend, .review-query { font-size: 17px; font-weight: 700; }
-.review-item p, .review-item ul { color: var(--muted); }
+.review-item p, .review-item ul, .review-item li { color: var(--muted); }
 .review-query { display: grid; gap: 8px; margin-top: 8px; }
 .review-query textarea {
   width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
@@ -76,7 +78,12 @@ body:has(.course) .site-header nav { display: flex; flex-wrap: wrap; gap: 10px 1
 }
 @media (max-width: 720px) {
   .review-workspace { grid-template-columns: minmax(0, 1fr); }
-  #review-queue { max-height: 220px; overflow-y: auto; }
+  #review-queue { display: none; }
+  .review-picker:not([hidden]) { display: grid; gap: 6px; margin-top: 8px; font-size: 14px; }
+  .review-picker select {
+    width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--white); color: var(--ink); font: inherit;
+  }
 }
 @media (max-width: 400px) {
   .review-actions button { width: 100%; }

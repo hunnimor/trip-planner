@@ -1,6 +1,7 @@
 const byId = (id) => document.getElementById(id);
 const status = byId("course-status");
 const queue = byId("review-queue");
+const reviewSelect = byId("review-select");
 const editor = byId("catalog-edit");
 
 function node(tag, text = "") {
@@ -51,6 +52,7 @@ function reviewReason(payload) {
 
 function showReview(entry) {
   selectedReviewId = entry.id;
+  reviewSelect.value = entry.id;
   reviewFeedback.textContent = "";
   for (const button of queue.querySelectorAll("button")) {
     if (button.value === entry.id) button.setAttribute("aria-current", "true");
@@ -123,6 +125,7 @@ function showReview(entry) {
     }
     const controls = item.querySelectorAll("button, input, textarea");
     queue.inert = true;
+    reviewSelect.disabled = true;
     for (const control of controls) control.disabled = true;
     reviewFeedback.textContent = example ? "Сохраняем пример и обновляем поиск…" : "Отклоняем пример…";
     try {
@@ -134,6 +137,7 @@ function showReview(entry) {
       reviewFeedback.textContent = error.message;
     } finally {
       queue.inert = false;
+      reviewSelect.disabled = false;
       for (const control of controls) control.disabled = false;
       updateApproval();
     }
@@ -146,6 +150,8 @@ async function loadQueue() {
   const reviewEntries = await api("/hitl");
   byId("review-count").textContent = reviewEntries.length;
   queue.replaceChildren();
+  reviewSelect.replaceChildren();
+  reviewSelect.closest("label").hidden = !reviewEntries.length;
   for (const entry of reviewEntries) {
     const item = node("li");
     const button = node("button");
@@ -162,6 +168,7 @@ async function loadQueue() {
       ? (places || []).slice(0, 2).map(place => place.name).join(" · ") || "Без пожеланий"
       : query;
     button.append(title, node("span", description));
+    reviewSelect.add(new Option(`${name} · ${description}`, entry.id));
     button.onclick = () => {
       showReview(entry);
       reviewDetail.querySelector("h2").focus();
@@ -169,6 +176,10 @@ async function loadQueue() {
     item.append(button);
     queue.append(item);
   }
+  reviewSelect.onchange = () => {
+    const entry = reviewEntries.find(item => item.id === reviewSelect.value);
+    if (entry) showReview(entry);
+  };
   const selected = reviewEntries.find(entry => entry.id === selectedReviewId) || reviewEntries[0];
   if (selected) showReview(selected);
   else {
