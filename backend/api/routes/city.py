@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from backend.api.routes.models import configured_models, describe_models, selected_preferences
 from backend.db.course import reasoning_logs, review_queue
 from backend.hitl.chat import chat_answer
+from backend.hitl.route_review import needs_confirmation, review_prompt
 from backend.services.city import CITY_NAMES, CityRequest, city_plan, replace_city_stop
 from backend.services.place_copy import full_place, place_facts, present_stops
 
@@ -46,7 +47,7 @@ async def build_city_plan(request, payload, thread_id=None):
         result["thread_id"] = thread_id or result["id"]
         request.app.state.city_store.save(result["id"], request.state.session, result)
         await request.app.state.course.insert(reasoning_logs, request_id=result["id"], payload=result["reasoning_log"])
-        if result["status"] == "review" or (result.get("critic_score") is not None and result["critic_score"] < 7):
+        if needs_confirmation(result):
             await request.app.state.course.insert(review_queue, id=result["id"], state="pending", payload={
                 "city": payload.city, "query": payload.prompt or payload.city, "score": result.get("critic_score"),
                 "errors": result["errors"], "assessment": result["assessment"],
@@ -148,8 +149,26 @@ def chat_entry(entry):
 @router.get("/api/v1/city/plans/{plan_id}/chat")
 def city_chat_history(request: Request, plan_id: UUID):
     plan = owned_city_plan(request, plan_id)
-    rows = request.app.state.city_store.chat(request.state.session, plan.get("thread_id", plan["id"]))
-    return [chat_entry(row) for row in rows]
+    repository = request.app.state.city_store
+    session = request.state.session
+    rows = [chat_entry(row) for row in repository.chat(session, plan.get("thread_id", plan["id"]))]
+    if needs_confirmation(plan):
+        rows.append(review_prompt(plan, repository.feedback_status(plan["id"], session)))
+    return rows
+
+
+class RouteReviewDecision(BaseModel):
+    decision: Literal["confirmed", "rejected"]
+
+
+@router.post("/api/v1/city/plans/{plan_id}/review")
+def review_city_plan(request: Request, plan_id: UUID, payload: RouteReviewDecision):
+    plan = owned_city_plan(request, plan_id)
+    if not needs_confirmation(plan):
+        raise HTTPException(409, "Этот маршрут не требует подтверждения.")
+    repository = request.app.state.city_store
+    repository.feedback(plan["id"], request.state.session, payload.decision, "")
+    return review_prompt(plan, payload.decision)
 
 
 @router.post("/api/v1/city/plans/{plan_id}/chat")

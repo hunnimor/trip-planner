@@ -6,6 +6,9 @@ from backend.agents.editor import Editor
 from backend.agents.validator import Validator
 
 
+MIN_CRITIC_SCORE = 7
+
+
 def critic_score(state):
     scores = state.get("critic_scores")
     return round(sum(scores.values()) / len(scores), 2) if scores else None
@@ -21,7 +24,7 @@ class Supervisor(Agent):
         await Critic(s).process()
         for _ in range(self.max_iterations):
             before = critic_score(s)
-            if not s["errors"] and not s["exclude"] and (before is None or before >= 7):
+            if not s["errors"] and not s["exclude"] and (before is None or before >= MIN_CRITIC_SCORE):
                 break
             previous = {key: s[key] for key in ("days", "errors", "assessment", "exclude", "critic_scores")}
             if not await Editor(s).process():

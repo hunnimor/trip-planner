@@ -153,7 +153,9 @@ function render(plan, selectedDay = 0, scroll = true) {
     tab.setAttribute("aria-selected", String(index === selectedDay));
     tabs.append(tab);
   }
-  const chatLink = node("a", "К чату ↓", "chat-open");
+  const reviewNeeded = plan.status === "review" ||
+    (typeof plan.critic_score === "number" && plan.critic_score < 7);
+  const chatLink = node("a", reviewNeeded ? "Оценить маршрут ↓" : "К чату ↓", "chat-open");
   chatLink.href = "#city-chat";
   const mapLink = node("a", "К карте ↓", "map-open");
   mapLink.href = "#city-route-map";
@@ -343,6 +345,10 @@ function renderChat(state, errorMessage = "") {
     chatMessages.append(node("p", "Спроси о маршруте или предложи правку. Изменения применяются после подтверждения.", "chat-agent"));
   }
   for (const entry of state.entries) {
+    if (entry.kind === "route_review") {
+      chatMessages.append(routeReviewCard(entry, state));
+      continue;
+    }
     chatMessages.append(node("p", entry.message, "chat-user"), node("p", entry.reply, "chat-agent"));
     if (!entry.proposal) continue;
     const proposal = node("section", "", "chat-proposal");
@@ -383,10 +389,56 @@ function renderChat(state, errorMessage = "") {
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
+function routeReviewCard(entry, state) {
+  const card = node("section", "", "chat-proposal");
+  if (entry.decision) {
+    const message = entry.decision === "confirmed"
+      ? "Ты подтвердил этот маршрут."
+      : "Ты попросил доработать маршрут. Напиши, что изменить, например время начала или одну из остановок.";
+    card.append(node("strong", message));
+    return card;
+  }
+  card.append(node("strong", "Тебе подходит этот маршрут?"), node("p", entry.reason, "muted"));
+  if (entry.assessment) card.append(node("p", entry.assessment));
+  if (entry.errors.length) {
+    const errors = node("ul");
+    for (const error of entry.errors) errors.append(node("li", error));
+    card.append(errors);
+  }
+  const controls = node("div", "", "review-row");
+  for (const [label, decision, style] of [["Подходит", "confirmed", "primary"], ["Нужны правки", "rejected", "pill"]]) {
+    const control = button(label, () => reviewRoute(entry, decision), style);
+    control.disabled = Boolean(state.pending);
+    controls.append(control);
+  }
+  card.append(controls);
+  return card;
+}
+
+async function reviewRoute(entry, decision) {
+  const state = chatState;
+  if (!state || state.pending) return;
+  state.pending = "Сохраняем твоё решение…";
+  renderChat(state);
+  let errorMessage = "";
+  try {
+    const review = await api("plans/" + state.planId + "/review", { decision });
+    entry.decision = review.decision;
+  } catch (error) {
+    errorMessage = error.message;
+  } finally {
+    state.pending = "";
+    renderChat(state, errorMessage);
+  }
+  if (!errorMessage && decision === "rejected" && state === chatState) {
+    chatForm.elements.message.focus();
+  }
+}
+
 async function loadChat(plan) {
   const thread = plan.thread_id || plan.id;
   const sameThread = thread === chatState?.thread;
-  const state = { planId: plan.id, thread, entries: sameThread ? chatState.entries : [], pending: "Загружаем переписку…" };
+  const state = { planId: plan.id, thread, entries: sameThread ? chatState.entries.filter(entry => entry.kind !== "route_review") : [], pending: "Загружаем переписку…" };
   chatState = state;
   if (!sameThread) chatForm.elements.message.value = "";
   renderChat(state);
@@ -431,7 +483,9 @@ chatForm.addEventListener("submit", async (event) => {
   renderChat(state);
   let errorMessage = "";
   try {
-    state.entries.push(await api("plans/" + state.planId + "/chat", { message }));
+    const reply = await api("plans/" + state.planId + "/chat", { message });
+    const reviewIndex = state.entries.findIndex(entry => entry.kind === "route_review");
+    state.entries.splice(reviewIndex < 0 ? state.entries.length : reviewIndex, 0, reply);
   } catch (error) {
     if (state === chatState && !field.value) field.value = message;
     errorMessage = error.message;

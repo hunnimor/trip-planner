@@ -106,6 +106,12 @@ class Store:
                 ON CONFLICT(request_id, session) DO UPDATE SET status=excluded.status, notes=excluded.notes
             """, (request_id, session, status, notes))
 
+    def feedback_status(self, request_id: str, session: str) -> str | None:
+        with self.connect() as db:
+            row = db.execute("SELECT status FROM feedback WHERE request_id=? AND session=?",
+                             (request_id, session)).fetchone()
+        return row[0] if row else None
+
     def approved(self, session: str) -> list[dict]:
         with self.connect() as db:
             rows = db.execute("""

@@ -155,7 +155,7 @@ async def test_llm_cache_and_structured_trace(tmp_path):
         await course.engine.dispose()
 
 
-def test_low_critic_score_creates_editor_item(course_client, monkeypatch):
+def test_low_critic_score_creates_editor_item_and_chat_prompt(course_client, monkeypatch):
     from backend.data.llm import LLM
     from backend.db.course import review_queue
 
@@ -174,6 +174,20 @@ def test_low_critic_score_creates_editor_item(course_client, monkeypatch):
     review = client.portal.call(app.state.course.one, review_queue, review_queue.c.id == plan["id"])
     assert review["state"] == "pending"
     assert review["payload"]["score"] == 3
+
+    path = f"/api/v1/city/plans/{plan['id']}"
+    prompt = client.get(path + "/chat").json()[-1]
+    assert prompt["kind"] == "route_review" and prompt["decision"] is None
+    assert "3 из 10" in prompt["reason"]
+    decision = client.post(path + "/review", json={"decision": "rejected"}).json()
+    assert decision["decision"] == "rejected"
+    assert client.get(path + "/chat").json()[-1]["decision"] == "rejected"
+    assert client.post(path + "/review", json={"decision": "confirmed"}).json()["decision"] == "confirmed"
+    assert client.get(path + "/chat").json()[-1]["decision"] == "confirmed"
+    assert client.portal.call(app.state.course.one, review_queue, review_queue.c.id == plan["id"])["state"] == "pending"
+    client.cookies.clear()
+    assert client.post(path + "/review", json={"decision": "confirmed"}).status_code == 404
+
     sequence = [step["agent"] for step in plan["reasoning_log"]]
     assert sequence.count("Critic") <= 3
     if sequence.count("Critic") > 1:
