@@ -1,34 +1,31 @@
-[tool.poetry]
+[project]
 name = "marshrut"
 version = "0.1.0"
 description = "Мультиагентный планировщик поездок"
-authors = ["NLP project"]
+authors = [{name = "NLP project"}]
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.128,<1",
+    "uvicorn>=0.35,<1",
+    "httpx>=0.28,<0.29",
+    "python-dotenv>=1.1,<2",
+    "pydantic>=2.11,<3",
+    "sqlalchemy[asyncio]>=2.0,<3",
+    "aiosqlite>=0.20,<1",
+    "asyncpg>=0.29,<1",
+    "psycopg[binary]>=3.2,<4",
+    "bcrypt>=4,<6",
+    "pyjwt>=2.8,<3",
+]
+
+[project.optional-dependencies]
+worker = ["celery[redis]>=5.5,<6"]
+semantic = ["sentence-transformers>=5.1,<6"]
+huggingface = ["transformers>=4.52,<5", "torch>=2.7,<3"]
+import = ["datasets>=4.0,<5"]
+
+[tool.poetry]
 package-mode = false
-
-[tool.poetry.dependencies]
-python = ">=3.12,<3.14"
-fastapi = ">=0.128,<1"
-uvicorn = ">=0.35,<1"
-httpx = "^0.28"
-python-dotenv = "^1.1"
-pydantic = "^2.11"
-sqlalchemy = {version = "^2.0", extras = ["asyncio"]}
-aiosqlite = ">=0.20,<1"
-asyncpg = ">=0.29,<1"
-psycopg = {version = "^3.2", extras = ["binary"]}
-bcrypt = ">=4,<6"
-pyjwt = "^2.8"
-celery = {version = "^5.5", extras = ["redis"], optional = true}
-sentence-transformers = {version = "^5.1", optional = true}
-transformers = {version = ">=4.52,<5", optional = true}
-torch = {version = "^2.7", optional = true}
-datasets = {version = "^4.0", optional = true}
-
-[tool.poetry.extras]
-worker = ["celery"]
-semantic = ["sentence-transformers"]
-huggingface = ["transformers", "torch"]
-import = ["datasets"]
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8.4,<10"

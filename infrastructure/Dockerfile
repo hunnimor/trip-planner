@@ -1,11 +1,13 @@
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 POETRY_VIRTUALENVS_CREATE=false
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-RUN pip install --no-cache-dir poetry
-COPY pyproject.toml poetry.lock* ./
+RUN pip install --no-cache-dir uv
+COPY pyproject.toml ./
 ARG POETRY_EXTRAS=""
-RUN if [ -n "$POETRY_EXTRAS" ]; then poetry install --only main --no-interaction --no-root --extras "$POETRY_EXTRAS"; \
-    else poetry install --only main --no-interaction --no-root; fi
+RUN set -eu; \
+    set --; \
+    for extra in $POETRY_EXTRAS; do set -- "$@" --extra "$extra"; done; \
+    uv pip install --system --no-cache --torch-backend=cpu -r pyproject.toml "$@"
 COPY backend ./backend
 COPY frontend ./frontend
 COPY scripts ./scripts
