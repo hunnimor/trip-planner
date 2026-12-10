@@ -435,6 +435,15 @@ async function reviewRoute(entry, decision) {
   }
 }
 
+function orderChatEntries(entries, planId) {
+  const review = entries.find(entry => entry.kind === "route_review");
+  if (!review) return entries;
+  const messages = entries.filter(entry => entry.kind !== "route_review");
+  const firstForPlan = messages.findIndex(entry => entry.base_plan === planId);
+  messages.splice(firstForPlan < 0 ? messages.length : firstForPlan, 0, review);
+  return messages;
+}
+
 async function loadChat(plan) {
   const thread = plan.thread_id || plan.id;
   const sameThread = thread === chatState?.thread;
@@ -444,7 +453,8 @@ async function loadChat(plan) {
   renderChat(state);
   let errorMessage = "";
   try {
-    state.entries = await api("plans/" + state.planId + "/chat");
+    const entries = await api("plans/" + state.planId + "/chat");
+    state.entries = orderChatEntries(entries, state.planId);
   } catch (error) {
     errorMessage = error.message;
   } finally {
@@ -483,9 +493,7 @@ chatForm.addEventListener("submit", async (event) => {
   renderChat(state);
   let errorMessage = "";
   try {
-    const reply = await api("plans/" + state.planId + "/chat", { message });
-    const reviewIndex = state.entries.findIndex(entry => entry.kind === "route_review");
-    state.entries.splice(reviewIndex < 0 ? state.entries.length : reviewIndex, 0, reply);
+    state.entries.push(await api("plans/" + state.planId + "/chat", { message }));
   } catch (error) {
     if (state === chatState && !field.value) field.value = message;
     errorMessage = error.message;
