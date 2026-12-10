@@ -2,8 +2,8 @@ import asyncio
 import re
 from textwrap import wrap
 
-from .catalog import tokens
-from .llm import ProviderError
+from backend.retrieval.catalog import tokens
+from backend.data.llm import ProviderError
 
 
 def russian_text(value, length):

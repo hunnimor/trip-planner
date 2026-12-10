@@ -4,10 +4,10 @@ from time import monotonic, sleep
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.course_store import users
-from backend.evaluation import score
-from backend.main import app
-from backend.storage import Store
+from backend.db.course import users
+from backend.core.metrics import score
+from backend.api.main import app
+from backend.db.sqlite import Store
 
 
 @pytest.fixture
@@ -27,7 +27,7 @@ def course_client(tmp_path, monkeypatch):
     monkeypatch.delenv("CELERY_BROKER_URL", raising=False)
     monkeypatch.delenv("TRIPAI_EMBEDDING_MODEL", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.setattr("backend.main.Store", lambda path: Store(tmp_path / path.name))
+    monkeypatch.setattr("backend.api.main.Store", lambda path: Store(tmp_path / path.name))
     with TestClient(app) as client:
         yield client
 
@@ -70,7 +70,7 @@ def test_editor_access_and_feedback_becomes_retrievable(course_client):
     from functools import partial
     client.portal.call(partial(app.state.course.update, users, users.c.id == account["id"], role="admin"))
 
-    from backend.course_store import review_queue
+    from backend.db.course import review_queue
     review_id = "5ed9ba3a-a7bd-4ca6-9f73-a34f3dd13c56"
     client.portal.call(partial(app.state.course.insert, review_queue, id=review_id, state="pending",
                                payload={"city": "Shanghai", "query": "art galleries"}))
@@ -120,8 +120,8 @@ def test_scores_reject_unsatisfied_and_normalize_reference():
 @pytest.mark.asyncio
 async def test_llm_cache_and_structured_trace(tmp_path):
     import httpx
-    from backend.course_store import CourseStore, llm_calls
-    from backend.llm import LLM, Model
+    from backend.db.course import CourseStore, llm_calls
+    from backend.data.llm import LLM, Model
 
     path = tmp_path / "cached.sqlite3"
     local = Store(path)
@@ -149,8 +149,8 @@ async def test_llm_cache_and_structured_trace(tmp_path):
 
 
 def test_low_critic_score_creates_editor_item(course_client, monkeypatch):
-    from backend.llm import LLM
-    from backend.course_store import review_queue
+    from backend.data.llm import LLM
+    from backend.db.course import review_queue
 
     async def judge(self, model, request_id, agent, system, payload, **kwargs):
         if agent == "Critic":

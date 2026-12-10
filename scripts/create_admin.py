@@ -6,7 +6,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from backend.course_store import CourseStore, users
+from backend.db.course import CourseStore, users
 
 
 async def promote(email, role):

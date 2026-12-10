@@ -9,10 +9,10 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from .city_models import configured_models
-from .course_store import comparisons, evaluation_results
-from .evaluation import MODES, run_evaluation
-from .models import Mode
+from backend.api.routes.models import configured_models
+from backend.db.course import evaluation_results
+from backend.evaluation.evaluator import MODES, run_evaluation
+from backend.core.models import Mode
 
 router = APIRouter(prefix="/api/v1/evaluate")
 logger = logging.getLogger(__name__)
@@ -91,7 +91,7 @@ async def enqueue(request, batch):
                completed={"done": 0, "total": len(selected) * len(config["modes"]) * max(config["sizes"])})
     await app.course.insert(evaluation_results, **row)
     if os.getenv("CELERY_BROKER_URL"):
-        from .worker import evaluate_model, compare_models
+        from backend.worker.tasks import evaluate_model, compare_models
         task = evaluate_model if len(selected) == 1 else compare_models
         try:
             await asyncio.to_thread(task.delay, job_id, row["owner"], config)

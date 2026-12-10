@@ -4,7 +4,7 @@ from time import monotonic
 
 import httpx
 
-from .solver import distance_km
+from backend.services.classic_solver import distance_km
 
 
 class CityRouting:

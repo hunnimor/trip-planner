@@ -2,7 +2,7 @@ import math
 from datetime import time
 from itertools import product
 
-from .models import Day, Place, Plan, Trip, Visit
+from backend.core.models import Day, Place, Plan, Trip, Visit
 
 MAX_CITY_LEG_KM = 25
 

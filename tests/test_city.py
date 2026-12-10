@@ -2,9 +2,9 @@ import json
 
 from fastapi.testclient import TestClient
 
-from backend.main import app
-from backend.llm import LLM
-from backend.storage import Store
+from backend.api.main import app
+from backend.data.llm import LLM
+from backend.db.sqlite import Store
 from scripts.import_triptailor import duration, hours
 
 
@@ -32,7 +32,7 @@ def test_city_itinerary_has_budget_schedule_and_session_scoped_revisions(monkeyp
     monkeypatch.setenv("CATALOG_PATH", str(tmp_path / "unused"))
     monkeypatch.setenv("TRIPAI_OSRM_URL", "")
     monkeypatch.delenv("TRIPAI_EMBEDDING_MODEL", raising=False)
-    monkeypatch.setattr("backend.main.Store", lambda path: Store(tmp_path / path.name))
+    monkeypatch.setattr("backend.api.main.Store", lambda path: Store(tmp_path / path.name))
     with TestClient(app) as client:
         data = client.post("/api/v1/city/plans", json={
             "city": "Shanghai", "days": 2, "budget": 480, "guests": 2,

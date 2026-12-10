@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx
 
-from .models import Kind, Place
+from backend.core.models import Kind, Place
 
 REGIONS = {
     "RU": {"name": "Россия", "currency": "RUB", "sample_budget": 30000, "sample_route": ["Moscow", "Kazan"]},

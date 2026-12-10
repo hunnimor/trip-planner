@@ -5,12 +5,12 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.catalog import Catalog
-from backend.llm import LLM, Model, ProviderError
-from backend.main import app
-from backend.models import Plan, Trip
-from backend.solver import validate
-from backend.storage import Store
+from backend.retrieval.catalog import Catalog
+from backend.data.llm import LLM, Model, ProviderError
+from backend.api.main import app
+from backend.core.models import Plan, Trip
+from backend.services.classic_solver import validate
+from backend.db.sqlite import Store
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUEST = {"origin": "Beijing", "destination": "Shanghai", "days": 3, "guests": 2, "budget": 4000,
@@ -22,7 +22,7 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("CATALOG_PATH", str(ROOT / "data/demo.json"))
     monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-    monkeypatch.setattr("backend.main.Store", lambda _: Store(tmp_path / "tests.sqlite3"))
+    monkeypatch.setattr("backend.api.main.Store", lambda _: Store(tmp_path / "tests.sqlite3"))
     with TestClient(app) as client:
         yield client
 
@@ -184,9 +184,9 @@ def test_model_interest_list_is_accepted_when_form_already_sets_route(client, mo
 def test_city_schedule_excludes_far_stop_and_reserves_both_transfers():
     from datetime import time
 
-    from backend.models import Place
-    from backend.planner import compare_variants, explain_plan
-    from backend.solver import make_plans
+    from backend.core.models import Place
+    from backend.services.classic import compare_variants, explain_plan
+    from backend.services.classic_solver import make_plans
 
     trip = Trip(origin="Shanghai", destination="Hangzhou", days=2, guests=2, budget=1000)
     outbound = Place(id="out", name="Train", city="Hangzhou", origin="Shanghai", kind="train",

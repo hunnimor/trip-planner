@@ -83,7 +83,7 @@ def connections(archive):
 
 
 def load_data(source, aliases):
-    from backend.models import Place
+    from backend.core.models import Place
 
     def parse(records):
         for candidate in records:

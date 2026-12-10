@@ -12,8 +12,8 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, SecretStr, field_validator
 
-from .llm import Model, ProviderError, models
-from .models import Mode
+from backend.data.llm import Model, ProviderError, models
+from backend.core.models import Mode
 
 router = APIRouter(prefix="/api/v1/city")
 

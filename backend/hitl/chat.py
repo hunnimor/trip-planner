@@ -2,9 +2,9 @@ import re
 
 from pydantic import ValidationError
 
-from .city import CityRequest, city_plan, replace_city_stop
-from .city_copy import place_facts, russian_text, time_label
-from .llm import ProviderError
+from backend.services.city import CityRequest, city_plan, replace_city_stop
+from backend.services.place_copy import place_facts, russian_text, time_label
+from backend.data.llm import ProviderError
 
 
 def itinerary_stops(plan):

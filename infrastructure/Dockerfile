@@ -15,4 +15,4 @@ COPY data/demo.json data/russia_demo.json data/guide_notes.json ./data/
 RUN useradd --create-home travel && mkdir -p /app/data/local /tmp/huggingface && chown -R travel:travel /app/data/local /tmp/huggingface
 USER travel
 EXPOSE 8000
-CMD ["uvicorn","backend.main:app","--host","0.0.0.0","--port","8000"]
+CMD ["uvicorn","backend.api.main:app","--host","0.0.0.0","--port","8000"]

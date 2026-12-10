@@ -6,18 +6,18 @@ from pathlib import Path
 import httpx
 from celery import Celery
 
-from .course_api import load_course_catalog
-from .city_routing import CityRouting
-from .course_store import CourseStore, evaluation_results
-from .evaluation_api import perform
-from .city_models import models_for_profiles
-from .llm import LLM
-from .postgres_state import state_store
+from backend.api.routes.course import load_course_catalog
+from backend.services.routing import CityRouting
+from backend.db.course import CourseStore, evaluation_results
+from backend.api.routes.evaluation import perform
+from backend.api.routes.models import models_for_profiles
+from backend.data.llm import LLM
+from backend.db.postgres import state_store
 
 app = Celery("tripai", broker=os.environ["CELERY_BROKER_URL"])
 app.conf.broker_connection_retry_on_startup = True
 app.conf.task_ignore_result = True
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 STATE = Path(os.getenv("TRIPAI_STATE_DIR", ROOT / "data/local"))
 
 
@@ -77,9 +77,9 @@ app.conf.beat_schedule = {
 
 @app.task
 def plan_batch(job_id, owner, inputs):
-    from .batches import run_batch
-    from .city import CityRequest
-    from .course_store import route_batches
+    from backend.api.routes.batches import run_batch
+    from backend.services.city import CityRequest
+    from backend.db.course import route_batches
 
     async def execute():
         local = state_store(STATE / "tripai.sqlite3")
@@ -103,7 +103,7 @@ def plan_batch(job_id, owner, inputs):
 
 @app.task
 def import_catalog_rows(job_id, rows):
-    from .course_api import apply_import
+    from backend.api.routes.course import apply_import
 
     async def execute():
         local = state_store(STATE / "tripai.sqlite3")

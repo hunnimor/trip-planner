@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import httpx
 
-from .storage import Store
+from backend.db.sqlite import Store
 
 
 class ProviderError(Exception):
@@ -93,7 +93,7 @@ class LLM:
     async def log_call(self, record):
         self.store.log_call(record)
         if self.traces is not None:
-            from .course_store import llm_calls
+            from backend.db.course import llm_calls
             await self.traces.insert(llm_calls, id=str(uuid4()), request_id=record["request_id"], payload=record)
 
     async def json(self, model: Model, request_id: str, agent: str, system: str, payload: dict, *, attempts=2, use_cache=True) -> dict:

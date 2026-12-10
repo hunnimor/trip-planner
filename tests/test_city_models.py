@@ -3,8 +3,8 @@ import json
 import httpx
 from fastapi.testclient import TestClient
 
-from backend.main import app
-from backend.storage import Store
+from backend.api.main import app
+from backend.db.sqlite import Store
 
 
 def test_connect_check_choose_and_edit_custom_model(monkeypatch, tmp_path):
@@ -18,7 +18,7 @@ def test_connect_check_choose_and_edit_custom_model(monkeypatch, tmp_path):
     monkeypatch.setenv("CATALOG_PATH", str(tmp_path / "missing"))
     monkeypatch.setenv("TRIPAI_OSRM_URL", "")
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-    monkeypatch.setattr("backend.main.Store", lambda path: Store(tmp_path / path.name))
+    monkeypatch.setattr("backend.api.main.Store", lambda path: Store(tmp_path / path.name))
     received = []
 
     def provider(request):

@@ -6,10 +6,10 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .city import CityRequest, city_plan
-from .city_models import configured_models, selected_preferences
-from .course_store import route_batches
-from .models import Mode
+from backend.services.city import CityRequest, city_plan
+from backend.api.routes.models import configured_models, selected_preferences
+from backend.db.course import route_batches
+from backend.core.models import Mode
 
 router = APIRouter(prefix="/api/v1/city/plans")
 
@@ -67,7 +67,7 @@ async def submit_batch(request: Request, body: Batch):
     job_id = str(uuid4())
     await app.course.insert(route_batches, id=job_id, owner=owner, state="queued")
     if os.getenv("CELERY_BROKER_URL"):
-        from .worker import plan_batch
+        from backend.worker.tasks import plan_batch
         inputs = [item.model_copy(update={"model": model.id}).model_dump() for item, model in selections]
         try:
             await asyncio.to_thread(plan_batch.delay, job_id, owner, inputs)

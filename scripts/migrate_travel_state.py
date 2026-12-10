@@ -6,7 +6,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from backend.postgres_state import PostgresState
+from backend.db.postgres import PostgresState
 
 TABLES = ("plans", "city_chat", "city_translations", "city_models", "city_model_checks", "city_preferences")
 

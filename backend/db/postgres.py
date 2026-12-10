@@ -2,7 +2,7 @@
 import os
 from contextlib import contextmanager
 
-from .storage import SCHEMA, Store
+from backend.db.sqlite import SCHEMA, Store
 
 PG_SCHEMA = (SCHEMA.replace("PRAGMA journal_mode=WAL;", "")
              .replace("id INTEGER PRIMARY KEY", "id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY")

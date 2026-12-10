@@ -12,8 +12,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
-from .city import CITY_NAMES, CityCatalog, CityPlace
-from .course_store import catalog_imports, knowledge, review_queue, users
+from backend.services.city import CITY_NAMES, CityCatalog, CityPlace
+from backend.db.course import catalog_imports, knowledge, review_queue, users
 
 router = APIRouter(prefix="/api/v1")
 SESSION_SECRET = token_urlsafe(48)
@@ -289,7 +289,7 @@ async def reindex(request: Request):
     await require_role(request, "admin")
     app = request.app.state
     if os.getenv("CELERY_BROKER_URL"):
-        from .worker import reindex_catalog
+        from backend.worker.tasks import reindex_catalog
         await asyncio.to_thread(reindex_catalog.delay)
         return {"queued": True}
     async with app.catalog_lock:
@@ -314,7 +314,7 @@ async def import_catalog(request: Request, entries: list[CatalogEntry]):
     job_id = str(uuid4())
     await app.course.insert(catalog_imports, id=job_id, owner=request.state.session, state="queued")
     if os.getenv("CELERY_BROKER_URL"):
-        from .worker import import_catalog_rows
+        from backend.worker.tasks import import_catalog_rows
         try:
             await asyncio.to_thread(import_catalog_rows.delay, job_id, rows)
         except Exception:

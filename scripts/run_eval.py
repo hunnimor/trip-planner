@@ -7,11 +7,11 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
-from backend.city import CityCatalog
-from backend.evaluation import MODES, SIZES, run_evaluation
-from backend.city_routing import CityRouting
-from backend.llm import LLM, models
-from backend.storage import Store
+from backend.services.city import CityCatalog
+from backend.evaluation.evaluator import MODES, SIZES, run_evaluation
+from backend.services.routing import CityRouting
+from backend.data.llm import LLM, models
+from backend.db.sqlite import Store
 
 async def evaluate(args):
     load_dotenv()
