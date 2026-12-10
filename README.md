@@ -12,7 +12,7 @@ poetry run python -m scripts.import_triptailor ~/Downloads/data.7z
 poetry run uvicorn backend.main:app --host 127.0.0.1 --port 8028
 ```
 
-Откройте [TripAI](http://127.0.0.1:8028/). Документация API доступна на `/docs`. Для Docker выполните импорт на хосте и запустите `docker compose -f infrastructure/docker-compose.yml up --build`. Nginx в Compose публикует порт 8028. При запуске дождитесь готовности приложения. Загрузка моделей и построение семантических индексов на CPU могут занять несколько минут.
+Откройте [TripAI](http://127.0.0.1:8028/). Документация API доступна на `/docs`. Для Docker выполните импорт на хосте и запустите `docker compose -f infrastructure/docker-compose.yml up --build`. Если настройки API находятся в корневом `.env`, передайте его явно командой `docker compose --env-file .env -f infrastructure/docker-compose.yml up --build`. Nginx в Compose публикует порт 8028. При запуске дождитесь готовности приложения. Загрузка моделей и построение семантических индексов на CPU могут занять несколько минут.
 
 ## Данные, модели и карта
 
