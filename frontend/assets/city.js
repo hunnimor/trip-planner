@@ -391,19 +391,19 @@ function renderChat(state, errorMessage = "") {
 
 function routeReviewCard(entry, state) {
   const card = node("section", "", "chat-proposal");
-  if (entry.decision) {
-    const message = entry.decision === "confirmed"
-      ? "Ты подтвердил этот маршрут."
-      : "Ты попросил доработать маршрут. Напиши, что изменить, например время начала или одну из остановок.";
-    card.append(node("strong", message));
-    return card;
-  }
   card.append(node("strong", "Тебе подходит этот маршрут?"), node("p", entry.reason, "muted"));
   if (entry.assessment) card.append(node("p", entry.assessment));
   if (entry.errors.length) {
     const errors = node("ul");
     for (const error of entry.errors) errors.append(node("li", error));
     card.append(errors);
+  }
+  if (entry.decision) {
+    const message = entry.decision === "confirmed"
+      ? "Ты подтвердил этот маршрут."
+      : "Ты попросил доработать маршрут. Напиши, что изменить, например время начала или одну из остановок.";
+    card.append(node("p", message, "route-review-decision"));
+    return card;
   }
   const controls = node("div", "", "review-row");
   for (const [label, decision, style] of [["Подходит", "confirmed", "primary"], ["Нужны правки", "rejected", "pill"]]) {

@@ -229,6 +229,7 @@
 .chat-proposal { width: 100%; padding: 12px; border-radius: 8px; background: var(--tint); }
 .chat-proposal > strong { font-size: 14px; }
 .chat-proposal p { margin: 5px 0 9px; }
+.chat-proposal .route-review-decision { border-top: 1px solid var(--line); margin: 10px 0 0; padding-top: 9px; }
 .chat-preview-day { font-size: 13px; line-height: 1.45; }
 .chat-proposal .primary, .chat-proposal .pill { padding: 8px 12px; font-size: 13px; }
 .chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin-top: 4px; }
