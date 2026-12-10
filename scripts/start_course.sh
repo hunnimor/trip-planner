@@ -8,4 +8,7 @@ if [ ! -s data/triptailor/catalog.json ] || [ ! -s data/triptailor/test.json ]; 
   fi
   poetry run python -m scripts.import_triptailor "$1"
 fi
+if [ -f .env ]; then
+  exec docker compose --env-file .env -f infrastructure/docker-compose.yml up --build
+fi
 exec docker compose -f infrastructure/docker-compose.yml up --build
