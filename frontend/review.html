@@ -1,25 +1,38 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-type="software">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Редактура маршрутов — TripAI</title>
+  <title>Проверка примеров — TripAI</title>
+  <meta name="description" content="Проверьте запрос и остановки перед добавлением примера в базу знаний TripAI.">
+  <meta name="page-type" content="software"><meta name="site-kind" content="software">
   <link rel="stylesheet" href="/assets/styles.css"><link rel="stylesheet" href="/assets/city.css">
   <link rel="stylesheet" href="/assets/course.css"><script defer src="/assets/course.js"></script>
 </head>
 <body class="city-page">
+  <a class="skip-planner" href="#review">К очереди проверки</a>
   <header class="site-header wrap"><a class="brand" href="/">TripAI</a><nav aria-label="Навигация"><a class="nav-link" href="/">Планировщик</a><a class="nav-link" href="/evaluation">Оценка</a></nav></header>
   <main class="wrap course">
-    <header class="course-heading"><h1>Редактура маршрутов</h1><p>Проверенные примеры пополняют базу знаний TripAI.</p></header>
+    <header class="course-heading review-heading">
+      <h1>Проверка примеров</h1>
+      <p>Сверьте запрос и остановки. Подтверждённый пример поможет TripAI подобрать места для похожих поездок.</p>
+    </header>
+    <section id="review" tabindex="-1" aria-labelledby="review-title">
+      <div class="review-workspace">
+        <aside class="review-sidebar" aria-labelledby="review-title">
+          <div class="review-sidebar-heading">
+            <h2 id="review-title">На проверке</h2><span id="review-count"></span>
+          </div>
+          <ul id="review-queue"></ul>
+        </aside>
+        <div class="review-panel">
+          <div id="review-detail"><p>Загружаем очередь…</p></div>
+          <p id="review-feedback" role="status"></p>
+        </div>
+      </div>
+    </section>
     <p id="course-status" role="status"></p>
-    <details id="admin-access" hidden>
-      <summary>Администрирование</summary>
-    <form class="stack" id="account-form" hidden>
-      <label>Почта<input name="email" type="email" maxlength="254" required autocomplete="username"></label>
-      <label>Пароль<input name="password" type="password" minlength="8" maxlength="72" required autocomplete="current-password"></label>
-      <button class="primary" type="submit">Войти</button>
-    </form>
-    </details>
-    <p id="account" hidden><span id="account-name"></span> <button class="pill" id="logout">Выйти</button></p>
+    <details class="review-tools">
+      <summary>Пакетная обработка и журнал</summary>
     <section aria-labelledby="batch-title"><h2 id="batch-title">Пакет маршрутов</h2>
       <form class="stack" id="batch-form">
         <label>Файл JSON со списком запросов<input type="file" name="file" accept=".json" required></label>
@@ -33,7 +46,16 @@
       </form>
       <ol id="route-log"></ol>
     </section>
-    <section id="review" aria-labelledby="review-title"><h2 id="review-title">На проверке</h2><div id="review-queue"></div></section>
+    </details>
+    <details id="admin-access" hidden>
+      <summary>Администрирование</summary>
+    <form class="stack" id="account-form" hidden>
+      <label>Почта<input name="email" type="email" maxlength="254" required autocomplete="username"></label>
+      <label>Пароль<input name="password" type="password" minlength="8" maxlength="72" required autocomplete="current-password"></label>
+      <button class="primary" type="submit">Войти</button>
+    </form>
+    </details>
+    <p id="account" hidden><span id="account-name"></span> <button class="pill" id="logout">Выйти</button></p>
     <section id="catalog" hidden aria-labelledby="catalog-title"><h2 id="catalog-title">Каталог и база знаний</h2>
       <form class="stack" id="catalog-form">
         <label>Раздел<select name="kind"><option value="place">Места</option><option value="example">Примеры</option></select></label>

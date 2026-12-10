@@ -35,46 +35,146 @@ async function run(action, trigger) {
   }
 }
 
+const reviewDetail = byId("review-detail");
+const reviewFeedback = byId("review-feedback");
+const cityNames = {Shanghai: "Шанхай", Nanjing: "Нанкин", Suzhou: "Сучжоу", Hangzhou: "Ханчжоу"};
+let selectedReviewId;
+
+function reviewReason(payload) {
+  const reasons = [];
+  if (typeof payload.score === "number" && payload.score < 7) {
+    reasons.push(`Оценка Critic — ${payload.score.toLocaleString("ru-RU")} из 10. Пример попал в очередь, потому что оценка ниже 7.`);
+  }
+  reasons.push(...(payload.errors || []));
+  return reasons.length ? reasons : ["Планировщик предложил проверить этот вариант вручную."];
+}
+
+function showReview(entry) {
+  selectedReviewId = entry.id;
+  reviewFeedback.textContent = "";
+  for (const button of queue.querySelectorAll("button")) {
+    if (button.value === entry.id) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  }
+
+  const {payload} = entry;
+  const item = node("form");
+  item.className = "review-item";
+  const heading = node("h2", cityNames[payload.city] || payload.city);
+  const reasonTitle = node("h3", "Почему нужна проверка");
+  const reasons = node("ul");
+  for (const reason of reviewReason(payload)) reasons.append(node("li", reason));
+  item.append(heading, reasonTitle, reasons);
+  if (payload.assessment) item.append(node("p", payload.assessment));
+
+  const query = node("textarea");
+  query.value = payload.query;
+  query.required = true;
+  query.maxLength = 1500;
+  query.rows = 3;
+  const queryLabel = node("label", "Запрос для базы знаний");
+  queryLabel.className = "review-query";
+  queryLabel.append(query);
+  item.append(queryLabel);
+
+  const stops = node("fieldset");
+  stops.className = "review-stops";
+  stops.append(node("legend", "Остановки, которые сохранятся"));
+  const places = [...new Map((payload.places || []).map(place => [place.id, place])).values()];
+  for (const place of places) {
+    const choice = node("input");
+    choice.type = "checkbox";
+    choice.name = "place";
+    choice.value = place.id;
+    choice.checked = true;
+    const label = node("label");
+    label.append(choice, node("span", place.name));
+    stops.append(label);
+  }
+  if (!places.length) stops.append(node("p", "В этом варианте нет остановок для сохранения."));
+  item.append(stops);
+
+  const buttons = node("div");
+  buttons.className = "review-actions";
+  const approve = node("button", "Сохранить как пример");
+  approve.value = "approved";
+  approve.className = "primary";
+  const reject = node("button", "Отклонить");
+  reject.value = "rejected";
+  reject.className = "pill";
+  reject.formNoValidate = true;
+  buttons.append(approve, reject);
+  item.append(buttons);
+
+  function updateApproval() {
+    approve.disabled = !stops.querySelector("input:checked");
+  }
+  updateApproval();
+  stops.addEventListener("change", updateApproval);
+  item.onsubmit = async (event) => {
+    event.preventDefault();
+    const decision = event.submitter.value;
+    const example = decision === "approved"
+      ? {city: payload.city, query: query.value.trim(), places: new FormData(item).getAll("place")}
+      : null;
+    if (example && (!example.query || !example.places.length)) {
+      reviewFeedback.textContent = "Укажите запрос и оставьте хотя бы одну остановку.";
+      return;
+    }
+    const controls = item.querySelectorAll("button, input, textarea");
+    queue.inert = true;
+    for (const control of controls) control.disabled = true;
+    reviewFeedback.textContent = example ? "Сохраняем пример и обновляем поиск…" : "Отклоняем пример…";
+    try {
+      await api("/hitl/" + entry.id, {decision, example});
+      await loadQueue();
+      reviewFeedback.textContent = example ? "Пример добавлен в базу знаний." : "Пример отклонён.";
+      reviewDetail.querySelector("h2")?.focus();
+    } catch (error) {
+      reviewFeedback.textContent = error.message;
+    } finally {
+      queue.inert = false;
+      for (const control of controls) control.disabled = false;
+      updateApproval();
+    }
+  };
+  heading.tabIndex = -1;
+  reviewDetail.replaceChildren(item);
+}
+
 async function loadQueue() {
-  const entries = await api("/hitl");
+  const reviewEntries = await api("/hitl");
+  byId("review-count").textContent = reviewEntries.length;
   queue.replaceChildren();
-  if (!entries.length) queue.append(node("p", "Нет маршрутов на проверке."));
-  for (const {id, payload} of entries) {
-    const item = node("form");
-    item.className = "stack review-item";
-    item.append(node("h3", payload.city), node("p", payload.assessment || (payload.errors || []).join(". ")));
-    const query = node("input");
-    query.value = payload.query;
-    query.required = true;
-    query.maxLength = 1500;
-    const places = node("input");
-    places.value = payload.places.map((place) => place.id).join(", ");
-    for (const [text, field] of [["Запрос", query], ["ID проверенных остановок через запятую", places]]) {
-      const label = node("label", text);
-      label.append(field);
-      item.append(label);
+  for (const entry of reviewEntries) {
+    const item = node("li");
+    const button = node("button");
+    button.type = "button";
+    button.value = entry.id;
+    button.className = "review-choice";
+    const {city, query, places, score} = entry.payload;
+    const name = cityNames[city] || city;
+    const title = node("strong", name);
+    if (typeof score === "number") {
+      title.append(node("small", `${score.toLocaleString("ru-RU")} / 10`));
     }
-    const list = node("p", payload.places.map((place) => place.name).join(" · "));
-    const buttons = node("div");
-    for (const [name, value, style] of [["Подтвердить", "approved", "primary"], ["Отклонить", "rejected", "pill"]]) {
-      const button = node("button", name);
-      button.value = value;
-      button.className = style;
-      buttons.append(button, " ");
-    }
-    item.append(list, buttons);
-    item.onsubmit = (event) => {
-      event.preventDefault();
-      const decision = event.submitter.value;
-      run(async () => {
-        await api("/hitl/" + id, {decision, example: decision === "approved" ? {
-          city: payload.city, query: query.value, places: places.value.split(",").map((id) => id.trim()).filter(Boolean),
-        } : null});
-        await loadQueue();
-        return "Решение сохранено.";
-      }, event.submitter);
+    const description = query === city || query === name
+      ? (places || []).slice(0, 2).map(place => place.name).join(" · ") || "Без пожеланий"
+      : query;
+    button.append(title, node("span", description));
+    button.onclick = () => {
+      showReview(entry);
+      reviewDetail.querySelector("h2").focus();
     };
+    item.append(button);
     queue.append(item);
+  }
+  const selected = reviewEntries.find(entry => entry.id === selectedReviewId) || reviewEntries[0];
+  if (selected) showReview(selected);
+  else {
+    const empty = node("h2", "Очередь пуста");
+    empty.tabIndex = -1;
+    reviewDetail.replaceChildren(empty, node("p", "Здесь появятся маршруты, которым нужна ручная проверка."));
   }
 }
 
