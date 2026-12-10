@@ -10,7 +10,6 @@ import bcrypt
 import jwt
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import IntegrityError
 
 from backend.services.city import CITY_NAMES, CityCatalog, CityPlace
 from backend.db.course import catalog_imports, knowledge, review_queue, users
@@ -63,18 +62,6 @@ def issue_login(request, response, user):
     response.set_cookie(COOKIE, token, httponly=True, samesite="strict", secure=request.url.scheme == "https",
                         max_age=43200)
     return {"access_token": token, "token_type": "bearer", "role": user["role"]}
-
-
-@router.post("/auth/register", status_code=201)
-async def register(request: Request, response: Response, body: Credentials):
-    raw = password_bytes(body.password)
-    hashed = await asyncio.to_thread(lambda: bcrypt.hashpw(raw, bcrypt.gensalt()).decode())
-    user = dict(id=str(uuid4()), email=body.email.casefold(), role="user", password=hashed)
-    try:
-        await request.app.state.course.insert(users, **user)
-    except IntegrityError:
-        raise HTTPException(409, "Учётная запись с таким адресом уже существует.") from None
-    return issue_login(request, response, user)
 
 
 @router.post("/auth/login")

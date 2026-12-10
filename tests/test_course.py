@@ -1,6 +1,7 @@
 import json
 from time import monotonic, sleep
 
+import bcrypt
 import pytest
 from fastapi.testclient import TestClient
 
@@ -78,7 +79,11 @@ def test_guest_review_and_feedback_becomes_retrievable(course_client):
     assert plan.json()["examples"] == [review_id + ":0"]
     assert client.get("/api/v1/admin/catalog").status_code == 401
     body = {"email": "editor@example.test", "password": "test-password"}
-    assert client.post("/api/v1/auth/register", json=body).status_code == 201
+    assert client.post("/api/v1/auth/register", json=body).status_code == 404
+    hashed = bcrypt.hashpw(body["password"].encode(), bcrypt.gensalt(rounds=4)).decode()
+    client.portal.call(partial(app.state.course.insert, users, id="b2452ad8-1872-4d75-89ae-04cb68df28dc",
+                               email=body["email"], role="user", password=hashed))
+    assert client.post("/api/v1/auth/login", json=body).status_code == 200
     assert client.get("/api/v1/auth/me").json()["role"] == "user"
     assert client.get("/api/v1/admin/catalog").status_code == 403
     account = client.get("/api/v1/auth/me").json()

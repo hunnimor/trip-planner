@@ -94,7 +94,7 @@ byId("account-form").onsubmit = (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   run(async () => {
-    await api("/auth/" + event.submitter.value, Object.fromEntries(new FormData(form)));
+    await api("/auth/login", Object.fromEntries(new FormData(form)));
     form.reset();
     await refresh();
   }, event.submitter);

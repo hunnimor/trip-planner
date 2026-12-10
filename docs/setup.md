@@ -60,3 +60,13 @@ poetry run python -m scripts.run_eval --sizes 20 50 100
 ## Перенос старого состояния из SQLite
 
 Запустите миграцию из окружения, которому доступен PostgreSQL. В `DATABASE_URL` задайте адрес целевой базы. Затем выполните `poetry run python -m scripts.migrate_travel_state data/local/tripai.sqlite3` (или отдельно с файлом `data/local/travel.sqlite3`). Миграция читает старые файлы и сохраняет уже перенесённые записи при повторном запуске.
+
+## Администрирование
+
+Просмотр и проверка маршрутов работают без аккаунта. Для управления каталогом и мониторинга создайте администратора из терминала, где запущен Compose.
+
+```sh
+docker compose --env-file .env -f infrastructure/docker-compose.yml exec app python -m scripts.create_admin admin@example.org
+```
+
+Команда интерактивно запросит пароль нового аккаунта. Для существующего аккаунта она обновит роль. Войти можно через **Администрирование** на `/review`.
