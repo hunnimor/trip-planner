@@ -11,12 +11,14 @@
   <main class="wrap course">
     <header class="course-heading"><h1>Редактура маршрутов</h1><p>Проверенные примеры пополняют базу знаний TripAI.</p></header>
     <p id="course-status" role="status"></p>
+    <details id="admin-access" hidden>
+      <summary>Администрирование</summary>
     <form class="stack" id="account-form" hidden>
-      <p>Войдите или зарегистрируйтесь, чтобы открыть детали и принять решение.</p>
       <label>Почта<input name="email" type="email" maxlength="254" required autocomplete="username"></label>
       <label>Пароль<input name="password" type="password" minlength="8" maxlength="72" required autocomplete="current-password"></label>
       <div><button class="primary" value="login">Войти</button> <button class="pill" value="register">Зарегистрироваться</button></div>
     </form>
+    </details>
     <p id="account" hidden><span id="account-name"></span> <button class="pill" id="logout">Выйти</button></p>
     <section aria-labelledby="batch-title"><h2 id="batch-title">Пакет маршрутов</h2>
       <form class="stack" id="batch-form">

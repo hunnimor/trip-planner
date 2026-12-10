@@ -60,12 +60,8 @@ def test_evaluation_lifecycle_and_isolation(course_client):
     assert client.get(path).status_code == 404
 
 
-def test_user_review_and_feedback_becomes_retrievable(course_client):
+def test_guest_review_and_feedback_becomes_retrievable(course_client):
     client = course_client
-    assert client.get("/api/v1/hitl").json() == []
-    body = {"email": "editor@example.test", "password": "test-password"}
-    assert client.post("/api/v1/auth/register", json=body).status_code == 201
-    assert client.get("/api/v1/auth/me").json()["role"] == "user"
     assert client.get("/api/v1/hitl").json() == []
     from functools import partial
 
@@ -75,16 +71,15 @@ def test_user_review_and_feedback_becomes_retrievable(course_client):
                                payload={"city": "Shanghai", "query": "art galleries"}))
     assert len(client.get("/api/v1/hitl").json()) == 1
     decision = {"decision": "approved", "example": {"city": "Shanghai", "query": "art galleries", "places": ["site-1"]}}
-    account_cookie = next(cookie for cookie in client.cookies.jar if cookie.name == "tripai_account")
-    client.cookies.jar.clear(account_cookie.domain, account_cookie.path, account_cookie.name)
-    assert client.get("/api/v1/hitl").json() == [{"payload": {"city": "Shanghai", "stop_count": 0}}]
-    assert client.post(f"/api/v1/hitl/{review_id}", json=decision).status_code == 401
-    client.cookies.jar.set_cookie(account_cookie)
     assert client.post(f"/api/v1/hitl/{review_id}", json=decision).status_code == 200
     assert client.post(f"/api/v1/hitl/{review_id}", json=decision).status_code == 409
     assert client.get("/api/v1/hitl").json() == []
     plan = client.post("/api/v1/city/plans", json={"city": "Shanghai", "prompt": "art galleries", "model": "local"})
     assert plan.json()["examples"] == [review_id + ":0"]
+    assert client.get("/api/v1/admin/catalog").status_code == 401
+    body = {"email": "editor@example.test", "password": "test-password"}
+    assert client.post("/api/v1/auth/register", json=body).status_code == 201
+    assert client.get("/api/v1/auth/me").json()["role"] == "user"
     assert client.get("/api/v1/admin/catalog").status_code == 403
     account = client.get("/api/v1/auth/me").json()
     client.portal.call(partial(app.state.course.update, users, users.c.id == account["id"], role="admin"))
