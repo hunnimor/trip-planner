@@ -31,6 +31,7 @@ from .logging_setup import configure_logging
 from .models import TripRequest
 from .planner import plan_trip
 from .storage import Store
+from .postgres_state import state_store
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -41,8 +42,8 @@ async def lifespan(app: FastAPI):
     app.state.catalog = load_catalog(ROOT)
     app.state.catalog_file = Path(os.getenv("TRIPTAILOR_CATALOG", ROOT / "data/triptailor/catalog.json"))
     state = Path(os.getenv("TRIPAI_STATE_DIR", ROOT / "data/local"))
-    app.state.store = Store(state / "travel.sqlite3")
-    app.state.city_store = Store(state / "tripai.sqlite3")
+    app.state.store = await asyncio.to_thread(state_store, state / "travel.sqlite3", Store)
+    app.state.city_store = await asyncio.to_thread(state_store, state / "tripai.sqlite3", Store)
     configure_logging(app.state.city_store.path.parent)
     app.state.course = CourseStore(app.state.city_store.path)
     await app.state.course.initialize()

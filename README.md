@@ -47,3 +47,9 @@ poetry run python -m scripts.run_eval --sizes 20 50 100
 - Для сравнения реальных моделей из CLI задайте их IDs через `--models`. Для эмбеддингов и Qdrant передайте `--embedding-model` и `--qdrant-url`. Прогон фиксирует число успешных и ошибочных вызовов LLM.
 
 [Матрица требований](docs/requirements.md) · [Материалы защиты](docs/defense.md)
+
+### Ollama и перенос данных
+
+В настройках можно подключить локальную Ollama как OpenAI-совместимый API. Для приложения на хосте используйте базовый URL `http://127.0.0.1:11434/v1`, модель `qwen2.5:1.5b` и поле лимита `max_tokens`. В Compose встроенный провайдер использует контейнер Ollama. Для использования Ollama с хоста задайте `TRIPAI_COMPOSE_OLLAMA_URL=http://host.docker.internal:11434/v1`.
+
+В Compose маршруты, чат, настройки и кэш хранятся в PostgreSQL. Для переноса существующей SQLite задайте `DATABASE_URL` для доступной PostgreSQL и запустите `poetry run python -m scripts.migrate_travel_state data/local/tripai.sqlite3`. Повторный запуск пропускает существующие записи. Скрипт переносит поездки, чат, настройки моделей и переводы. Исходный файл остаётся доступен для локального запуска.

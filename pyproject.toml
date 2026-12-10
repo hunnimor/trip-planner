@@ -15,6 +15,7 @@ pydantic = "^2.11"
 sqlalchemy = {version = "^2.0", extras = ["asyncio"]}
 aiosqlite = ">=0.20,<1"
 asyncpg = ">=0.29,<1"
+psycopg = {version = "^3.2", extras = ["binary"]}
 bcrypt = ">=4,<6"
 pyjwt = "^2.8"
 celery = {version = "^5.5", extras = ["redis"], optional = true}

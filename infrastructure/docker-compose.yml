@@ -6,6 +6,7 @@ x-runtime: &runtime
       POETRY_EXTRAS: ${POETRY_EXTRAS:-worker semantic huggingface}
   environment:
     DATABASE_URL: postgresql+asyncpg://tripai:${POSTGRES_PASSWORD:-tripai-local}@db:5432/tripai
+    TRIPAI_STATE_BACKEND: postgres
     CELERY_BROKER_URL: redis://redis:6379/0
     TRIPAI_JWT_SECRET: ${TRIPAI_JWT_SECRET:-}
     DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
@@ -13,7 +14,7 @@ x-runtime: &runtime
     OPENAI_COMPAT_BASE_URL: ${OPENAI_COMPAT_BASE_URL:-}
     OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
     OPENAI_COMPAT_MODELS: ${OPENAI_COMPAT_MODELS:-}
-    OLLAMA_BASE_URL: http://ollama:11434/v1
+    OLLAMA_BASE_URL: ${TRIPAI_COMPOSE_OLLAMA_URL:-http://ollama:11434/v1}
     OLLAMA_MODELS: ${OLLAMA_MODELS:-qwen2.5:1.5b}
     HF_MODELS: ${HF_MODELS:-HuggingFaceTB/SmolLM2-135M-Instruct}
     HF_HOME: /tmp/huggingface

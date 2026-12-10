@@ -12,7 +12,7 @@ from .course_store import CourseStore, evaluation_results
 from .evaluation_api import perform
 from .city_models import models_for_profiles
 from .llm import LLM
-from .storage import Store
+from .postgres_state import state_store
 
 app = Celery("tripai", broker=os.environ["CELERY_BROKER_URL"])
 app.conf.broker_connection_retry_on_startup = True
@@ -22,7 +22,7 @@ STATE = Path(os.getenv("TRIPAI_STATE_DIR", ROOT / "data/local"))
 
 
 async def run(job_id, owner, configuration):
-    local = Store(STATE / "tripai.sqlite3")
+    local = state_store(STATE / "tripai.sqlite3")
     store = CourseStore(local.path)
     try:
         available = models_for_profiles(local.city_models(owner))
@@ -52,14 +52,14 @@ def compare_models(job_id, owner, configuration):
 
 @app.task
 def clear_expired_cache():
-    return sum(Store(STATE / filename).prune_cache()
+    return sum(state_store(STATE / filename).prune_cache()
                for filename in ("tripai.sqlite3", "travel.sqlite3"))
 
 
 @app.task
 def reindex_catalog():
     async def rebuild():
-        local = Store(STATE / "tripai.sqlite3")
+        local = state_store(STATE / "tripai.sqlite3")
         store = CourseStore(local.path)
         try:
             catalog = await load_course_catalog(store, Path(os.getenv("TRIPTAILOR_CATALOG", ROOT / "data/triptailor/catalog.json")))
@@ -82,7 +82,7 @@ def plan_batch(job_id, owner, inputs):
     from .course_store import route_batches
 
     async def execute():
-        local = Store(STATE / "tripai.sqlite3")
+        local = state_store(STATE / "tripai.sqlite3")
         store = CourseStore(local.path)
         try:
             choices = models_for_profiles(local.city_models(owner))
@@ -106,7 +106,7 @@ def import_catalog_rows(job_id, rows):
     from .course_api import apply_import
 
     async def execute():
-        local = Store(STATE / "tripai.sqlite3")
+        local = state_store(STATE / "tripai.sqlite3")
         store = CourseStore(local.path)
         try:
             await apply_import(store, job_id, rows)

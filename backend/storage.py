@@ -3,15 +3,9 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from textwrap import dedent
 
-class Store:
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.touch(mode=0o600, exist_ok=True)
-        path.chmod(0o600)
-        with self.connect() as db:
-            db.executescript("""
+SCHEMA = dedent("""
                 PRAGMA journal_mode=WAL;
                 CREATE TABLE IF NOT EXISTS plans (
                     id TEXT PRIMARY KEY, session TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -48,6 +42,15 @@ class Store:
                     session TEXT PRIMARY KEY, model_id TEXT NOT NULL, mode TEXT NOT NULL
                 );
             """)
+
+class Store:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch(mode=0o600, exist_ok=True)
+        path.chmod(0o600)
+        with self.connect() as db:
+            db.executescript(SCHEMA)
 
     def connect(self) -> sqlite3.Connection:
         return sqlite3.connect(self.path)
@@ -122,7 +125,7 @@ class Store:
 
     def add_chat(self, entry_id, session, thread, base_plan, message, reply, preview):
         with self.connect() as db:
-            db.execute("INSERT INTO city_chat VALUES(?, ?, ?, ?, ?, ?, ?, NULL)",
+            db.execute("INSERT INTO city_chat(id, session, thread, base_plan, message, reply, preview, decision) VALUES(?, ?, ?, ?, ?, ?, ?, NULL)",
                        (entry_id, session, thread, base_plan, message, reply, json.dumps(preview) if preview else None))
 
     def chat(self, session, thread):
@@ -173,7 +176,7 @@ class Store:
 
     def save_city_model(self, session, model_id, payload, fingerprint, check):
         with self.connect() as db:
-            db.execute("INSERT INTO city_models VALUES(?, ?, ?) ON CONFLICT(session, model_id) DO UPDATE SET payload=excluded.payload",
+            db.execute("INSERT INTO city_models(session, model_id, payload) VALUES(?, ?, ?) ON CONFLICT(session, model_id) DO UPDATE SET payload=excluded.payload",
                        (session, model_id, json.dumps(payload)))
             self._write_model_check(db, session, model_id, fingerprint, check)
 
