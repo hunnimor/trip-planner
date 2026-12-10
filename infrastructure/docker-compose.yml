@@ -18,6 +18,8 @@ x-runtime: &runtime
     OLLAMA_MODELS: ${OLLAMA_MODELS:-qwen2.5:1.5b}
     HF_MODELS: ${HF_MODELS:-HuggingFaceTB/SmolLM2-135M-Instruct}
     HF_HOME: /tmp/huggingface
+    OMP_NUM_THREADS: ${TRIPAI_CPU_THREADS:-2}
+    MKL_NUM_THREADS: ${TRIPAI_CPU_THREADS:-2}
     QDRANT_URL: http://qdrant:6333
     CATALOG_PATH: /catalog/catalog.json
     TRIPTAILOR_CATALOG: /catalog/triptailor/catalog.json
