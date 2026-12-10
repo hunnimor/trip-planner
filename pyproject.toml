@@ -21,10 +21,7 @@ pyjwt = "^2.8"
 celery = {version = "^5.5", extras = ["redis"], optional = true}
 sentence-transformers = {version = "^5.1", optional = true}
 transformers = {version = ">=4.52,<5", optional = true}
-torch = [
-    {version = "2.7.1+cpu", optional = true, markers = "sys_platform == 'linux'", source = "pytorch-cpu"},
-    {version = "^2.7", optional = true, markers = "sys_platform != 'linux'"},
-]
+torch = {version = "^2.7", optional = true}
 datasets = {version = "^4.0", optional = true}
 
 [tool.poetry.extras]
@@ -41,8 +38,3 @@ pytest-asyncio = ">=0.24,<2"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "function"
-
-[[tool.poetry.source]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-priority = "explicit"
