@@ -40,6 +40,13 @@ async function loadQueue() {
   queue.replaceChildren();
   if (!entries.length) queue.append(node("p", "Нет маршрутов на проверке."));
   for (const {id, payload} of entries) {
+    if (!id) {
+      const summary = node("div");
+      summary.className = "review-item";
+      summary.append(node("h3", payload.city), node("p", `Предложено остановок: ${payload.stop_count}.`));
+      queue.append(summary);
+      continue;
+    }
     const item = node("form");
     item.className = "stack review-item";
     item.append(node("h3", payload.city), node("p", payload.assessment || payload.errors.join(". ")));
@@ -84,9 +91,8 @@ async function refresh() {
   byId("account-form").hidden = Boolean(user);
   byId("account").hidden = !user;
   byId("account-name").textContent = user ? user.email + " · " + user.role : "";
-  byId("review").hidden = !user;
   byId("catalog").hidden = byId("operations").hidden = user?.role !== "admin";
-  if (!byId("review").hidden) await loadQueue();
+  await loadQueue();
   await refreshPlans();
 }
 

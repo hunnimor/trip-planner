@@ -12,7 +12,7 @@
     <header class="course-heading"><h1>Редактура маршрутов</h1><p>Проверенные примеры пополняют базу знаний TripAI.</p></header>
     <p id="course-status" role="status"></p>
     <form class="stack" id="account-form" hidden>
-      <p>Войдите или зарегистрируйтесь, чтобы проверять маршруты.</p>
+      <p>Войдите или зарегистрируйтесь, чтобы открыть детали и принять решение.</p>
       <label>Почта<input name="email" type="email" maxlength="254" required autocomplete="username"></label>
       <label>Пароль<input name="password" type="password" minlength="8" maxlength="72" required autocomplete="current-password"></label>
       <div><button class="primary" value="login">Войти</button> <button class="pill" value="register">Зарегистрироваться</button></div>
@@ -31,7 +31,7 @@
       </form>
       <ol id="route-log"></ol>
     </section>
-    <section id="review" hidden aria-labelledby="review-title"><h2 id="review-title">На проверке</h2><div id="review-queue"></div></section>
+    <section id="review" aria-labelledby="review-title"><h2 id="review-title">На проверке</h2><div id="review-queue"></div></section>
     <section id="catalog" hidden aria-labelledby="catalog-title"><h2 id="catalog-title">Каталог и база знаний</h2>
       <form class="stack" id="catalog-form">
         <label>Раздел<select name="kind"><option value="place">Места</option><option value="example">Примеры</option></select></label>

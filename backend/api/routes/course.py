@@ -149,8 +149,14 @@ async def refresh_catalog(app):
 
 @router.get("/hitl")
 async def list_review(request: Request):
-    await require_role(request)
-    return await request.app.state.course.list(review_queue, review_queue.c.state == "pending")
+    course = request.app.state.course
+    identity = account_id(request)
+    user = await course.one(users, users.c.id == identity) if identity else None
+    entries = await course.list(review_queue, review_queue.c.state == "pending")
+    if user:
+        return entries
+    return [{"payload": {"city": entry["payload"]["city"],
+                         "stop_count": len(entry["payload"].get("places", []))}} for entry in entries]
 
 
 @router.post("/hitl/{item_id}")
