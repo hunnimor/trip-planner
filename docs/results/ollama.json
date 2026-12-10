@@ -1,0 +1,25 @@
+{
+  "seed": 173,
+  "routing": "estimate",
+  "vector_backend": "local-feature-vectors",
+  "dataset_sha256": "3d1adf2c9ede39284cc85bb7359436bb9f4e8f5f2d4834bd6fb3f9606f9668a3",
+  "results": [
+    {
+      "model": "ollama:qwen2.5:1.5b",
+      "mode": "+rag",
+      "sample_size": 20,
+      "evaluation_time": 94.428,
+      "llm_successes": 20,
+      "llm_failures": 0,
+      "timestamp": "2026-12-10T07:04:44.718574+00:00",
+      "usable": 1,
+      "within_budget": 1,
+      "hours_verified": 1,
+      "walk_feasible": 1,
+      "complete_days": 1,
+      "reference_precision": 0.1338,
+      "reference_recall": 0.2235,
+      "mean_walk_minutes_per_usable_trip": 102
+    }
+  ]
+}
